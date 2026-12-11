@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090d17">
   <title>Space Game for x64 · Web Port</title>
-  <link rel="stylesheet" href="./style.css?v=mission-menu-1">
-  <script type="module" src="./main.js?v=mission-menu-1"></script>
+  <link rel="stylesheet" href="./style.css?v=flight-view-1">
+  <script type="module" src="./main.js?v=flight-view-1"></script>
 </head>
 <body>
   <audio id="soundtrack" preload="none" loop></audio>
@@ -39,7 +39,7 @@
       <span>Best <strong id="best">0</strong></span>
     </div>
     <div class="mission-layout">
-    <section class="cabinet" id="cabinet" aria-label="Space Game">
+    <section class="cabinet" id="cabinet" tabindex="-1" aria-label="Game screen">
       <canvas id="screen" width="1280" height="1024" aria-label="Space Game display"></canvas>
       <div id="boss-hud" hidden><label for="boss-health">Boss hull</label><progress id="boss-health" max="6" value="0"></progress></div>
       <output id="debug-hud" hidden></output>
@@ -55,22 +55,18 @@
     </section>
     <nav id="main-menu" aria-labelledby="menu-title">
       <h2 id="menu-title">Main menu</h2>
-      <div class="menu-group">
-        <h3>Campaign</h3>
-        <button type="button" id="play" disabled>Play arcade</button>
-        <button type="button" id="coop" disabled>Local co-op</button>
-      </div>
-      <div class="menu-group">
-        <h3>Challenges</h3>
-        <button type="button" id="survival" disabled>Endless Survival</button>
-        <button type="button" id="rush" disabled>Boss Rush</button>
-      </div>
-      <div class="menu-group">
-        <h3>Training</h3>
-        <button type="button" id="tutorial" disabled>Flight tutorial</button>
-        <button type="button" id="boss-guide" disabled>How to beat Boss Rush</button>
-        <button type="button" id="practice" disabled>Level select / Practice</button>
-      </div>
+      <button type="button" id="play" disabled>Play arcade</button>
+      <button type="button" id="coop" disabled>Local co-op</button>
+      <details id="more-modes">
+        <summary>More modes</summary>
+        <div class="menu-group">
+          <button type="button" id="survival" disabled>Endless Survival</button>
+          <button type="button" id="rush" disabled>Boss Rush</button>
+          <button type="button" id="tutorial" disabled>Flight tutorial</button>
+          <button type="button" id="boss-guide" disabled>How to beat Boss Rush</button>
+          <button type="button" id="practice" disabled>Level select / Practice</button>
+        </div>
+      </details>
       <form id="practice-settings" hidden>
         <div id="mission-buttons" class="actions" aria-label="Campaign levels"></div>
         <label>Start at <select name="section"></select></label>

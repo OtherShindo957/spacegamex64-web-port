@@ -34,7 +34,7 @@ button:focus-visible { outline: 2px solid #7cdcff; outline-offset: 3px; }
 }
 main:fullscreen { width: 100%; max-width: none; padding: .75rem; background: #090d17; overflow: auto; }
 main:fullscreen .cabinet { height: min(80dvh, 100dvh - 8rem); }
-canvas { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 #status { position: absolute; max-width: 85%; text-align: center; }
 .instructions { flex-wrap: wrap; justify-content: center; min-height: 3rem; color: #bbc9e4; }
 kbd { font: inherit; color: #eef3ff; border: 1px solid #435571; border-radius: .3rem; padding: .06rem .3rem; }
@@ -204,7 +204,10 @@ header .actions { flex-wrap: wrap; gap: .35rem; }
 }
 #main-menu h2 { font-size: 1.35rem; margin: 0; }
 .menu-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
-.menu-group h3 { grid-column: 1 / -1; font-size: .83rem; color: #b9d2ef; margin: 0; }
+#main-menu > button { text-align: left; min-height: 3rem; }
+#more-modes summary { padding: .6rem .2rem; cursor: pointer; }
+#more-modes .menu-group { margin-top: .35rem; }
+.cabinet:focus { outline: none; }
 .menu-group button { min-height: 3rem; line-height: 1.15; text-align: left; }
 .menu-group #practice { grid-column: 1 / -1; }
 #main-menu #practice-settings { margin: 0; padding: .55rem; }
@@ -212,5 +215,6 @@ header .actions { flex-wrap: wrap; gap: .35rem; }
 .on-title .touch-controls, .on-title .flight-actions { display: none; }
 @media (max-width: 660px) {
   .on-title .mission-layout { grid-template-columns: 1fr; }
+  .on-title #main-menu { order: -1; }
   .on-title .cabinet, .on-title:fullscreen .cabinet { max-height: 30dvh; min-height: 7rem; }
 }

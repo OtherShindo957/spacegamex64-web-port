@@ -5,6 +5,7 @@ import { FlightSound } from "./sound.js?v=rescue-1";
 import { GameDisplay } from "./render.js?v=mission-menu-1";
 
 const gamePage = document.querySelector("main");
+const cabinet = document.querySelector("#cabinet");
 const canvas = document.querySelector("#screen");
 const status = document.querySelector("#status");
 const instructions = document.querySelector("#instructions");
@@ -265,6 +266,8 @@ async function start() {
     document.querySelector("#mission-buttons").append(button);
   }
 
+  let wasTitle = true;
+
   function syncView() {
     const title = session.mode === "title";
     const finished = session.phase === "crashed" || session.phase === "cleared";
@@ -287,7 +290,7 @@ async function start() {
         : session.phase === "cleared" && session.mode === "tutorial" ? "Play arcade"
         : session.phase === "cleared" && session.mode === "boss-guide" && !session.hasNextLevel ? "Start Boss Rush"
         : session.phase === "cleared" && session.hasNextLevel ? "Next level" : "Fly again";
-      scoreBox.hidden = !title && !session.ranked;
+      scoreBox.hidden = title || !session.ranked;
       flightMode.textContent = session.mode === "practice"
         ? `Practice · ${practiceSections[session.section].label}${session.slow ? " · Half speed" : ""}`
         : title ? "Arcade" : {
@@ -303,6 +306,22 @@ async function start() {
       if (!title) settings.hidden = true;
       practice.setAttribute("aria-expanded", String(!settings.hidden));
       previousView = view;
+      if (wasTitle !== title) {
+        if (title) {
+          document.querySelector("#more-modes").open = false;
+          play.focus();
+          gamePage.scrollIntoView({block: "start"});
+        } else {
+          preferences.hidden = true;
+          options.setAttribute("aria-expanded", "false");
+          cabinet.focus({preventScroll: true});
+          if (cabinet.getBoundingClientRect().bottom > window.innerHeight ||
+              cabinet.getBoundingClientRect().top < 0) {
+            cabinet.scrollIntoView({block: "center"});
+          }
+        }
+        wasTitle = title;
+      }
       syncMusic();
     }
     const pilots = coOpActive

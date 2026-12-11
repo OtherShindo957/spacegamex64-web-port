@@ -42,7 +42,7 @@ button:focus-visible { outline: 2px solid #7cdcff; outline-offset: 3px; }
 }
 main:fullscreen { width: 100%; max-width: none; padding: .75rem; background: #090d17; overflow: auto; }
 main:fullscreen .cabinet { height: min(80dvh, 100dvh - 8rem); }
-canvas { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 #status { position: absolute; max-width: 85%; text-align: center; }
 .instructions { flex-wrap: wrap; justify-content: center; min-height: 3rem; color: #bbc9e4; }
 kbd { font: inherit; color: #eef3ff; border: 1px solid #435571; border-radius: .3rem; padding: .06rem .3rem; }
@@ -212,7 +212,10 @@ header .actions { flex-wrap: wrap; gap: .35rem; }
 }
 #main-menu h2 { font-size: 1.35rem; margin: 0; }
 .menu-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
-.menu-group h3 { grid-column: 1 / -1; font-size: .83rem; color: #b9d2ef; margin: 0; }
+#main-menu > button { text-align: left; min-height: 3rem; }
+#more-modes summary { padding: .6rem .2rem; cursor: pointer; }
+#more-modes .menu-group { margin-top: .35rem; }
+.cabinet:focus { outline: none; }
 .menu-group button { min-height: 3rem; line-height: 1.15; text-align: left; }
 .menu-group #practice { grid-column: 1 / -1; }
 #main-menu #practice-settings { margin: 0; padding: .55rem; }
@@ -220,6 +223,7 @@ header .actions { flex-wrap: wrap; gap: .35rem; }
 .on-title .touch-controls, .on-title .flight-actions { display: none; }
 @media (max-width: 660px) {
   .on-title .mission-layout { grid-template-columns: 1fr; }
+  .on-title #main-menu { order: -1; }
   .on-title .cabinet, .on-title:fullscreen .cabinet { max-height: 30dvh; min-height: 7rem; }
 }
 
@@ -256,7 +260,7 @@ header .actions { flex-wrap: wrap; gap: .35rem; }
       <span>Best <strong id="best">0</strong></span>
     </div>
     <div class="mission-layout">
-    <section class="cabinet" id="cabinet" aria-label="Space Game">
+    <section class="cabinet" id="cabinet" tabindex="-1" aria-label="Game screen">
       <canvas id="screen" width="1280" height="1024" aria-label="Space Game display"></canvas>
       <div id="boss-hud" hidden><label for="boss-health">Boss hull</label><progress id="boss-health" max="6" value="0"></progress></div>
       <output id="debug-hud" hidden></output>
@@ -272,22 +276,18 @@ header .actions { flex-wrap: wrap; gap: .35rem; }
     </section>
     <nav id="main-menu" aria-labelledby="menu-title">
       <h2 id="menu-title">Main menu</h2>
-      <div class="menu-group">
-        <h3>Campaign</h3>
-        <button type="button" id="play" disabled>Play arcade</button>
-        <button type="button" id="coop" disabled>Local co-op</button>
-      </div>
-      <div class="menu-group">
-        <h3>Challenges</h3>
-        <button type="button" id="survival" disabled>Endless Survival</button>
-        <button type="button" id="rush" disabled>Boss Rush</button>
-      </div>
-      <div class="menu-group">
-        <h3>Training</h3>
-        <button type="button" id="tutorial" disabled>Flight tutorial</button>
-        <button type="button" id="boss-guide" disabled>How to beat Boss Rush</button>
-        <button type="button" id="practice" disabled>Level select / Practice</button>
-      </div>
+      <button type="button" id="play" disabled>Play arcade</button>
+      <button type="button" id="coop" disabled>Local co-op</button>
+      <details id="more-modes">
+        <summary>More modes</summary>
+        <div class="menu-group">
+          <button type="button" id="survival" disabled>Endless Survival</button>
+          <button type="button" id="rush" disabled>Boss Rush</button>
+          <button type="button" id="tutorial" disabled>Flight tutorial</button>
+          <button type="button" id="boss-guide" disabled>How to beat Boss Rush</button>
+          <button type="button" id="practice" disabled>Level select / Practice</button>
+        </div>
+      </details>
       <form id="practice-settings" hidden>
         <div id="mission-buttons" class="actions" aria-label="Campaign levels"></div>
         <label>Start at <select name="section"></select></label>
@@ -1538,6 +1538,7 @@ const { FlightSound } = modules.sound;
 const { GameDisplay } = modules.render;
 
 const gamePage = document.querySelector("main");
+const cabinet = document.querySelector("#cabinet");
 const canvas = document.querySelector("#screen");
 const status = document.querySelector("#status");
 const instructions = document.querySelector("#instructions");
@@ -1798,6 +1799,8 @@ async function start() {
     document.querySelector("#mission-buttons").append(button);
   }
 
+  let wasTitle = true;
+
   function syncView() {
     const title = session.mode === "title";
     const finished = session.phase === "crashed" || session.phase === "cleared";
@@ -1820,7 +1823,7 @@ async function start() {
         : session.phase === "cleared" && session.mode === "tutorial" ? "Play arcade"
         : session.phase === "cleared" && session.mode === "boss-guide" && !session.hasNextLevel ? "Start Boss Rush"
         : session.phase === "cleared" && session.hasNextLevel ? "Next level" : "Fly again";
-      scoreBox.hidden = !title && !session.ranked;
+      scoreBox.hidden = title || !session.ranked;
       flightMode.textContent = session.mode === "practice"
         ? `Practice · ${practiceSections[session.section].label}${session.slow ? " · Half speed" : ""}`
         : title ? "Arcade" : {
@@ -1836,6 +1839,22 @@ async function start() {
       if (!title) settings.hidden = true;
       practice.setAttribute("aria-expanded", String(!settings.hidden));
       previousView = view;
+      if (wasTitle !== title) {
+        if (title) {
+          document.querySelector("#more-modes").open = false;
+          play.focus();
+          gamePage.scrollIntoView({block: "start"});
+        } else {
+          preferences.hidden = true;
+          options.setAttribute("aria-expanded", "false");
+          cabinet.focus({preventScroll: true});
+          if (cabinet.getBoundingClientRect().bottom > window.innerHeight ||
+              cabinet.getBoundingClientRect().top < 0) {
+            cabinet.scrollIntoView({block: "center"});
+          }
+        }
+        wasTitle = title;
+      }
       syncMusic();
     }
     const pilots = coOpActive
