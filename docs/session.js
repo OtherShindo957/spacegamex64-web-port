@@ -1,7 +1,10 @@
 import { ArcadeGhost } from "./ghost.js?v=rescue-1";
-import { Wingman } from "./wingman.js?v=coop-2";
+import { Wingman } from "./wingman.js?v=mission-menu-1";
 import { SpaceGame } from "./engine.js?v=campaign-1";
 import { levels } from "./levels.js?v=campaign-1";
+
+export const STARTING_LIVES = 3;
+const respawnProtection = 192;
 
 export const practiceSections = {
   launch: { label: "Opening flyover", column: 0 },
@@ -106,7 +109,7 @@ export class FlightSession {
       ? memory.getUint8(symbols.ENEMY + 1) >> 2 : 0;
   }
 
-  begin(mode, section = "launch", slow = false, unlimited = false, levelIndex = 0, score = 0) {
+  begin(mode, section = "launch", slow = false, unlimited = false, levelIndex = 0, score = 0, lives = [STARTING_LIVES, mode === "coop" ? STARTING_LIVES : 0]) {
     this.saveGhost();
     if (mode === "arcade" && (!levelIndex || this.mode !== "arcade")) this.ghost.start();
     this.game = this.freshGame(this.game.spriteVersion);
@@ -115,7 +118,10 @@ export class FlightSession {
     this.mode = mode;
     this.wingman = mode === "coop" ? new Wingman() : null;
     this.leadPilot = 1;
-    this.pilotAlive = [true, mode === "coop"];
+    this.lives = [...lives];
+    this.entryLives = [...lives];
+    this.protection = [0, 0];
+    this.pilotAlive = lives.map(Boolean);
     this.rescue = null;
     this.rescueCount = 0;
     this.rescueDelay = 192;
@@ -147,6 +153,13 @@ export class FlightSession {
         memory.setUint8(symbols.ENEMY + 1, 32);
         memory.setUint8(symbols.ENEMY + 12, 1);
       }
+    }
+    if (mode === "coop" && !this.pilotAlive[0]) {
+      this.wingman.takeLead(this.game);
+      this.wingman = null;
+      this.leadPilot = 2;
+    } else if (!this.pilotAlive[1]) {
+      this.wingman = null;
     }
     if (mode === "survival") {
       const loopOffset = memory.getBigUint64(symbols.GAMEMAPOFFSET, true);
@@ -217,7 +230,8 @@ export class FlightSession {
   }
 
   retry() {
-    if (this.phase === "cleared" && !this.hasNextLevel && (this.ranked || this.bossMode)) {
+    if ((this.phase === "crashed" && this.ranked) ||
+        (this.phase === "cleared" && !this.hasNextLevel && (this.ranked || this.bossMode))) {
       this.begin(this.mode);
       return;
     }
@@ -225,12 +239,12 @@ export class FlightSession {
       this.saveGhost();
       this.ghost.rewind(this.ghostEntry);
     }
-    this.begin(this.mode, this.section, this.slow, this.unlimited, this.levelIndex, this.entryScore);
+    this.begin(this.mode, this.section, this.slow, this.unlimited, this.levelIndex, this.entryScore, this.entryLives);
   }
 
   nextLevel() {
     if (this.phase === "cleared" && this.hasNextLevel) {
-      this.begin(this.mode, "launch", false, false, this.levelIndex + 1, this.score);
+      this.begin(this.mode, "launch", false, false, this.levelIndex + 1, this.score, this.lives);
     }
   }
 
@@ -290,7 +304,10 @@ export class FlightSession {
           revived.fuel = 128;
         }
         this.wingman = revived;
-        this.pilotAlive = [true, true];
+        const revivedIndex = this.pilotAlive.indexOf(false);
+        this.lives[revivedIndex] = 1;
+        this.protection[revivedIndex] = respawnProtection;
+        this.pilotAlive[revivedIndex] = true;
         this.rescueCount++;
         this.rescue = null;
         this.notify("clear", x, y);
@@ -334,31 +351,61 @@ export class FlightSession {
       const fuelGain = memory.getUint8(symbols.SHIPFUEL) - previousFuel;
       if (fuelGain > 0) this.wingman.fuel = Math.min(255, this.wingman.fuel + fuelGain);
       this.wingman.step(this.game, keys);
-      if (!this.wingman.fuel || this.wingman.collided(this.game)) {
+      if (!this.wingman.fuel || (!this.protection[1] && this.wingman.collided(this.game))) {
         this.notify("crash", this.wingman.screenX + 16, this.wingman.screenY + 16);
-        this.pilotAlive[1] = false;
-        this.wingman = null;
+        if (this.loseLife(1)) {
+          this.wingman.fuel ||= 128;
+        } else {
+          this.wingman = null;
+        }
       }
     }
 
-    if (memory.getUint8(symbols.NOFUEL)) {
-      memory.setBigUint64(symbols.HIT, 1n, true);
-    }
-    if (!memory.getUint8(symbols.HIT) || !this.pilotAlive[this.leadPilot - 1]) return;
+    this.checkLeadDamage(stage);
+  }
 
-    this.pilotAlive[this.leadPilot - 1] = false;
-    this.handleEvent("crash");
-    if (!this.wingman) return;
+  loseLife(index) {
+    this.lives[index]--;
+    this.pilotAlive[index] = this.lives[index] > 0;
+    if (this.pilotAlive[index]) this.protection[index] = respawnProtection;
+    return this.pilotAlive[index];
+  }
 
-    // The original engine owns one primary ship slot. Put the surviving pilot in
-    // that slot without resetting the map, enemies, score, or their controls.
-    this.wingman.takeLead(this.game);
-    this.wingman = null;
-    this.leadPilot = 2;
+  resetLeadDamage(stage) {
+    const { memory, symbols } = this.game;
     for (const name of ["HIT", "NOFUEL", "EXPLODETIMER", "EXPLODEDELAYTIMER", "EXPLODEFRAMERULEC", "RESET"]) {
       memory.setBigUint64(symbols[name], 0n, true);
     }
     if (memory.getUint8(symbols.STAGE) > 2) memory.setBigUint64(symbols.STAGE, BigInt(stage), true);
+  }
+
+  checkLeadDamage(stage) {
+    const { memory, symbols } = this.game;
+    const index = this.leadPilot - 1;
+    const empty = Boolean(memory.getUint8(symbols.NOFUEL));
+    if (!empty && !memory.getUint8(symbols.HIT)) return;
+    if (!this.pilotAlive[index]) return;
+
+    if (!empty && this.protection[index]) {
+      this.resetLeadDamage(stage);
+      return;
+    }
+    this.handleEvent("crash");
+    if (this.loseLife(index)) {
+      if (empty) memory.setUint8(symbols.SHIPFUEL, 128);
+      this.resetLeadDamage(stage);
+      return;
+    }
+    if (!this.wingman) {
+      memory.setBigUint64(symbols.HIT, 1n, true);
+      return;
+    }
+
+    // Place the surviving pilot in the engine's primary slot and preserve the run.
+    this.wingman.takeLead(this.game);
+    this.wingman = null;
+    this.leadPilot = 2;
+    this.resetLeadDamage(stage);
   }
 
   step(keys) {
@@ -375,17 +422,22 @@ export class FlightSession {
 
     const { memory, symbols } = this.game;
     const column = memory.getUint8(symbols.COLUMNTICK);
-    const hit = memory.getUint8(symbols.HIT);
+    const stage = memory.getUint8(symbols.STAGE);
+    for (let i = 0; i < this.protection.length; i++) {
+      if (this.protection[i]) this.protection[i]--;
+    }
     const winning = memory.getUint8(symbols.WINTIMER) > 0;
     if (this.mode === "tutorial" || this.mode === "boss-guide" || (this.unlimited && this.mode === "practice")) memory.setUint8(symbols.SHIPFUEL, 255);
     if (this.mode === "coop") this.stepCoop(keys);
-    else this.game.step(keys);
+    else {
+      this.game.step(keys);
+      if (this.mode !== "tutorial" && this.mode !== "boss-guide" && this.phase === "flight" && !this.game.title) {
+        this.checkLeadDamage(stage);
+      }
+    }
 
     const nextColumn = memory.getUint8(symbols.COLUMNTICK);
     if (this.mode === "coop" && !memory.getUint8(symbols.HIT) && !this.game.title) this.updateRescue();
-    if (this.mode === "survival" || this.mode === "rush") {
-      if (memory.getUint8(symbols.NOFUEL)) memory.setUint8(symbols.HIT, 1);
-    }
     if (this.mode === "tutorial") {
       const x = memory.getUint8(symbols.SHIPX);
       const y = memory.getUint8(symbols.SHIPY);
@@ -401,7 +453,6 @@ export class FlightSession {
     }
     if (this.mode === "survival" && nextColumn < column) this.addScore(10);
     if (nextColumn > column) this.addScore((nextColumn - column) * 10);
-    if (this.mode !== "coop" && !hit && memory.getUint8(symbols.HIT)) this.handleEvent("crash");
     if (!winning && memory.getUint8(symbols.WINTIMER)) {
       this.addScore(1000);
       this.handleEvent("clear");

@@ -28,6 +28,10 @@ export class Wingman {
     return 70 + (this.y >> 1) + (this.x >> 1);
   }
 
+  get shadowY() {
+    return 129 + (this.x >> 1);
+  }
+
   get altitude() {
     return Math.min(3, Math.floor((112 - this.y) / 28));
   }

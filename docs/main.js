@@ -1,8 +1,8 @@
 import { FlightParticles, skins } from "./visuals.js?v=flight-deck-1";
-import { FlightSession, practiceSections } from "./session.js?v=rescue-1";
+import { FlightSession, practiceSections } from "./session.js?v=mission-menu-1";
 import { FlightMusic } from "./music.js?v=rescue-1";
 import { FlightSound } from "./sound.js?v=rescue-1";
-import { GameDisplay } from "./render.js?v=rescue-1";
+import { GameDisplay } from "./render.js?v=mission-menu-1";
 
 const gamePage = document.querySelector("main");
 const canvas = document.querySelector("#screen");
@@ -22,6 +22,8 @@ const returnTitle = document.querySelector("#return-title");
 const score = document.querySelector("#score");
 const scoreBox = document.querySelector("#score-box");
 const best = document.querySelector("#best");
+const mainMenu = document.querySelector("#main-menu");
+const livesStatus = document.querySelector("#lives");
 const pilotStatus = document.querySelector("#pilot-status");
 const objective = document.querySelector("#objective");
 const flightMode = document.querySelector("#flight-mode");
@@ -177,6 +179,7 @@ async function start() {
   const bossHealth = document.querySelector("#boss-health");
   let lastHealth;
   let lastPilotStatus;
+  let lastLives;
   let debugTime = 0;
   let debugFrames = 0;
   let lastTime;
@@ -267,8 +270,7 @@ async function start() {
     const finished = session.phase === "crashed" || session.phase === "cleared";
     const view = `${session.mode}:${session.levelIndex}:${session.section}:${session.phase}:${paused}:${session.slow}`;
     if (view !== previousView) {
-      play.hidden = practice.hidden = coop.hidden = !title;
-      for (const button of modeButtons) button.hidden = !title;
+      mainMenu.hidden = !title;
       coOpActive = session.mode === "coop";
       gamePage.classList.toggle("on-title", title);
       pause.hidden = restart.hidden = title;
@@ -278,7 +280,7 @@ async function start() {
       result.textContent = paused ? "Paused" : session.phase === "cleared"
         ? session.mode === "tutorial" ? "Flight training complete"
           : session.ranked && !session.hasNextLevel ? "Campaign cleared" : "Level cleared"
-        : "Ship lost";
+        : "Game over";
       resultScore.hidden = paused || !session.ranked;
       resultScore.textContent = `Final score ${session.score.toLocaleString()}`;
       continueFlight.textContent = paused ? "Resume flight"
@@ -310,6 +312,15 @@ async function start() {
       pilotStatus.hidden = !pilots;
       pilotStatus.textContent = pilots;
       lastPilotStatus = pilots;
+    }
+    const showLives = !title && session.mode !== "tutorial" && session.mode !== "boss-guide";
+    const count = !showLives ? "" : coOpActive
+      ? `Lives · P1 ${session.lives[0]} / P2 ${session.lives[1]}`
+      : `Lives · ${session.lives[0]}`;
+    if (count !== lastLives) {
+      livesStatus.hidden = !count;
+      livesStatus.textContent = count;
+      lastLives = count;
     }
     const goal = session.objective;
     if (goal !== lastObjective) {
@@ -455,6 +466,7 @@ async function start() {
       display.game = session.game;
       display.wingman = session.wingman;
       display.leadPilot = session.leadPilot;
+      display.protection = session.protection;
       display.ghost = ghost.checked && session.mode === "arcade" ? session.ghost.position(session.levelIndex) : null;
       display.aimGuide = session.mode !== "title" && (aim.checked || session.mode === "boss-guide");
       display.rescue = session.rescue;

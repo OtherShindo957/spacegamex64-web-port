@@ -24,6 +24,10 @@ python3 -m http.server 8000 --directory docs
 - **Settings** · Choose a ship skin, switch touch steering between D-pad and joystick, and toggle particles or the debug overlay. F3 also toggles the overlay.
 - **Compressed downloads** · The game program and graphics ship as gzip-compressed binary files. Browsers that support Opus load the smaller soundtrack, with MP3 as a fallback.
 
+## Lives
+
+Start each run with three lives per pilot. A crash or running dry costs a life and briefly protects the respawning ship. Lives carry forward between missions. In co-op, a pilot who runs out can still receive one life from a rescue pod. The run ends when every pilot is out. Flight Tutorial and the Boss Rush guide are safe training modes.
+
 ## Training and challenge modes
 
 - **Flight tutorial** · Practice steering, descending, climbing, and firing in a safe area. Follow the four prompts above the game.

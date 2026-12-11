@@ -65,6 +65,7 @@ export class GameDisplay {
         if (memory.getUint8(address) & 4) continue;
       }
       if (!memory.getUint8(address) || address === this.rescue?.address) continue;
+      if (i === 0 && this.blink(this.leadPilot - 1)) continue;
       this.drawSprite(atlas, memory.getUint16(address + 2, true),
         memory.getUint8(address + 4), memory.getUint8(address + 6),
         i === 0 ? (this.leadPilot === 2 ? skins.jade.tint : skins[this.skin]?.tint) : null);
@@ -81,6 +82,11 @@ export class GameDisplay {
         if (pixel) this.pixels[line + column] = tint ? tintPixel(pixel, tint) : pixel;
       }
     }
+  }
+
+  blink(index) {
+    const ticks = this.protection?.[index] ?? 0;
+    return ticks > 0 && (ticks & 8) !== 0;
   }
 
   draw() {
@@ -102,8 +108,12 @@ export class GameDisplay {
     const { memory, symbols } = game;
     this.drawTilemap(symbols.TILEMAP0, false, memory.getUint8(symbols.TM0XOFFSET),
       memory.getUint8(symbols.TM0YOFFSET));
+    if (this.wingman && !memory.getUint8(symbols.HIDESHADOW)) {
+      const atlas = game.spriteVersion ? symbols.SPRITETILES2 : symbols.SPRITETILES;
+      this.drawSprite(atlas, 12, this.wingman.screenX + 3, this.wingman.shadowY, null);
+    }
     this.drawSprites();
-    if (this.wingman) {
+    if (this.wingman && !this.blink(1)) {
       this.drawSprite(symbols.SPRITETILES2, this.wingman.frame, this.wingman.screenX,
         this.wingman.screenY, skins.jade.tint);
     }

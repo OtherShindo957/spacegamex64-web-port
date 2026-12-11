@@ -181,3 +181,36 @@ header .actions { flex-wrap: wrap; gap: .35rem; }
   .touch-controls { max-width: 70%; }
   .cabinet, main:fullscreen .cabinet { height: 57dvh; }
 }
+
+.on-title { width: min(100% - 2rem, 960px); }
+.on-title .mission-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 340px);
+  align-items: start;
+  gap: 1rem;
+}
+.on-title .cabinet, .on-title:fullscreen .cabinet {
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 5 / 4;
+}
+#main-menu {
+  display: grid;
+  gap: .85rem;
+  padding: 1rem;
+  background: #111c31;
+  border: 1px solid #425a80;
+  border-radius: .75rem;
+}
+#main-menu h2 { font-size: 1.35rem; margin: 0; }
+.menu-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
+.menu-group h3 { grid-column: 1 / -1; font-size: .83rem; color: #b9d2ef; margin: 0; }
+.menu-group button { min-height: 3rem; line-height: 1.15; text-align: left; }
+.menu-group #practice { grid-column: 1 / -1; }
+#main-menu #practice-settings { margin: 0; padding: .55rem; }
+#lives { font-weight: 700; color: #ffd389; }
+.on-title .touch-controls, .on-title .flight-actions { display: none; }
+@media (max-width: 660px) {
+  .on-title .mission-layout { grid-template-columns: 1fr; }
+  .on-title .cabinet, .on-title:fullscreen .cabinet { max-height: 30dvh; min-height: 7rem; }
+}
