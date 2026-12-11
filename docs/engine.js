@@ -76,6 +76,10 @@ export class SpaceGame {
   }
 
   run(name, parameters = []) {
+    if (name === "COLUMNTICKEVENTS" && this.onColumn) {
+      this.onColumn();
+      return;
+    }
     const instructions = this.routines[name];
     for (let pc = 0; pc < instructions.length;) {
       const [op, a, b] = instructions[pc++];

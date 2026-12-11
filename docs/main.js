@@ -1,4 +1,5 @@
 import { FlightSession, practiceSections } from "./session.js";
+import { FlightMusic } from "./music.js";
 import { FlightSound } from "./sound.js";
 import { GameDisplay } from "./render.js";
 
@@ -20,6 +21,7 @@ const returnTitle = document.querySelector("#return-title");
 const score = document.querySelector("#score");
 const scoreBox = document.querySelector("#score-box");
 const best = document.querySelector("#best");
+const objective = document.querySelector("#objective");
 const flightMode = document.querySelector("#flight-mode");
 const restart = document.querySelector("#restart");
 const fullscreen = document.querySelector("#fullscreen");
@@ -111,8 +113,24 @@ async function start() {
   let elapsed = 0;
   let paused = false;
   let previousView;
+  let needsDraw = true;
+  const music = new FlightMusic();
+  const musicButton = document.querySelector("#music");
+
+  function syncMusic() {
+    musicButton.textContent = music.enabled ? "Music on" : "Music off";
+    musicButton.setAttribute("aria-pressed", String(music.enabled));
+    music.update(session.level.track, session.phase === "flight" && !paused);
+  }
+  musicButton.addEventListener("click", () => {
+    music.toggle();
+    syncMusic();
+    musicButton.blur();
+  });
+  syncMusic();
   let lastScore;
   let lastBest;
+  let lastObjective;
   const tick = 1000 / 128;
 
   for (const [key, section] of Object.entries(practiceSections)) {
@@ -122,27 +140,37 @@ async function start() {
   function syncView() {
     const title = session.mode === "title";
     const finished = session.phase === "crashed" || session.phase === "cleared";
-    const view = `${session.mode}:${session.section}:${session.phase}:${paused}:${session.slow}`;
+    const view = `${session.mode}:${session.levelIndex}:${session.section}:${session.phase}:${paused}:${session.slow}`;
     if (view !== previousView) {
       play.hidden = practice.hidden = !title;
       pause.hidden = restart.hidden = title;
       pause.disabled = finished;
       pause.textContent = paused ? "Resume" : "Pause";
       overlay.hidden = !paused && !finished;
-      result.textContent = paused ? "Paused" : session.phase === "cleared" ? "Stage cleared" : "Ship lost";
+      result.textContent = paused ? "Paused" : session.phase === "cleared"
+        ? session.mode === "arcade" && !session.hasNextLevel ? "Campaign cleared" : "Level cleared"
+        : "Ship lost";
       resultScore.hidden = paused || session.mode !== "arcade";
       resultScore.textContent = `Final score ${session.score.toLocaleString()}`;
-      continueFlight.textContent = paused ? "Resume flight" : "Fly again";
+      continueFlight.textContent = paused ? "Resume flight" : finished && session.phase === "cleared" && session.hasNextLevel
+        ? "Next level" : "Fly again";
       scoreBox.hidden = session.mode === "practice";
       flightMode.textContent = session.mode === "practice"
         ? `Practice · ${practiceSections[session.section].label}${session.slow ? " · Half speed" : ""}`
-        : "Arcade";
+        : title ? "Arcade" : `Arcade · ${session.level.label}`;
       instructions.innerHTML = title
         ? "<span><kbd>←</kbd> <kbd>→</kbd> Change ship</span><span><kbd>Space</kbd> Start</span>"
         : "<span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> Fly</span><span><kbd>Space</kbd> / <kbd>Z</kbd> Fire</span><span><kbd>P</kbd> Pause</span><span><kbd>R</kbd> Retry</span>";
       if (!title) settings.hidden = true;
       practice.setAttribute("aria-expanded", String(!settings.hidden));
       previousView = view;
+      syncMusic();
+    }
+    const goal = session.objective;
+    if (goal !== lastObjective) {
+      objective.hidden = !goal;
+      objective.textContent = goal;
+      lastObjective = goal;
     }
     if (lastScore !== session.score) {
       score.textContent = session.score.toLocaleString();
@@ -163,6 +191,7 @@ async function start() {
   function changeFlight(action) {
     action();
     display.game = session.game;
+    needsDraw = true;
     paused = false;
     resetInput();
     syncView();
@@ -201,6 +230,7 @@ async function start() {
   continueFlight.addEventListener("click", () => {
     sound.unlock();
     if (paused) togglePause();
+    else if (session.phase === "cleared" && session.hasNextLevel) changeFlight(() => session.nextLevel());
     else changeFlight(() => session.retry());
     continueFlight.blur();
   });
@@ -233,9 +263,10 @@ async function start() {
   function frame(now) {
     try {
       const activeTick = session.mode === "practice" && session.slow ? tick * 2 : tick;
-      if (!paused) elapsed += Math.min(now - (lastTime ?? now), 64);
+      if (!paused && (session.phase === "title" || session.phase === "flight")) elapsed += Math.min(now - (lastTime ?? now), 64);
       lastTime = now;
-      if (elapsed >= activeTick) {
+      if (elapsed >= activeTick && (session.phase === "title" || session.phase === "flight")) {
+        needsDraw = true;
         const keys = Object.fromEntries([
           ...[...keyboard].map(key => keyMap[key]), ...touches.values(), ...pending,
         ].map(control => [control, true]));
@@ -247,7 +278,10 @@ async function start() {
       }
       display.game = session.game;
       syncView();
-      display.draw();
+      if (needsDraw) {
+        display.draw();
+        needsDraw = false;
+      }
       requestAnimationFrame(frame);
     } catch (error) {
       showError(error);

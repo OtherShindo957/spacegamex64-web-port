@@ -6,7 +6,7 @@ export class GameDisplay {
     this.context = canvas.getContext("2d", { alpha: false });
     this.frame = this.context.createImageData(256, 256);
     this.framePixels = new Uint32Array(this.frame.data.buffer);
-    this.titleFrames = [0, 1].map(version => this.makeTitle(version));
+    this.titleFrames = [];
     // The native sprite blitter can spill into rows below the visible framebuffer.
     this.pixels = new Uint32Array(256 * 289);
     this.activeTitle = null;
@@ -55,18 +55,14 @@ export class GameDisplay {
   drawSprites() {
     const { memory, symbols, constants } = this.game;
     const atlas = this.game.spriteVersion ? symbols.SPRITETILES2 : symbols.SPRITETILES;
-    const sprites = [];
-    for (let i = 0; i < 128; i++) {
+    for (let i = 127; i >= 0; i--) {
       let address = symbols.SPRITES + i * 8;
       if (i >= 16 && i < 24) address = symbols.BOLTS + (i - 16) * constants.BOLTOBJSIZE;
       if (i >= 24 && i < 24 + constants.NUMBEROFENEMY) {
         address = symbols.ENEMY + (i - 24) * constants.ENEMYOBJSIZE;
         if (memory.getUint8(address) & 4) continue;
       }
-      if (memory.getUint8(address)) sprites.push(address);
-    }
-    for (let i = sprites.length - 1; i >= 0; i--) {
-      const address = sprites[i];
+      if (!memory.getUint8(address)) continue;
       const source = atlas + memory.getUint16(address + 2, true) * 4096;
       const x = memory.getUint8(address + 4);
       const y = memory.getUint8(address + 6);
@@ -87,7 +83,7 @@ export class GameDisplay {
       if (this.activeTitle !== version) {
         canvas.width = 1280;
         canvas.height = 1024;
-        context.putImageData(this.titleFrames[version], 0, 0);
+        context.putImageData(this.titleFrames[version] ??= this.makeTitle(version), 0, 0);
         this.activeTitle = version;
       }
       return;

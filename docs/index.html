@@ -9,16 +9,19 @@
   <script type="module" src="./main.js"></script>
 </head>
 <body>
+  <audio id="soundtrack" preload="none" loop></audio>
   <main>
     <header>
       <h1>Space Game for x64</h1>
       <div class="actions">
+        <button type="button" id="music" aria-pressed="true">Music on</button>
         <button type="button" id="mute" aria-pressed="false">Sound on</button>
         <button type="button" id="fullscreen">Fullscreen</button>
       </div>
     </header>
     <div class="hud" aria-label="Flight status">
       <span id="flight-mode">Arcade</span>
+      <span id="objective" hidden></span>
       <span id="score-box">Score <strong id="score">0</strong></span>
       <span>Best <strong id="best">0</strong></span>
     </div>

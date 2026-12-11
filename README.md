@@ -15,8 +15,9 @@ python3 -m http.server 8000 --directory docs
 - **Touch** · Use the on-screen direction pad and Fire button.
 - **Pause and retry** · Press P or Escape to pause, and R to retry. You can return to the title from the pause or results screen.
 - **Arcade scoring** · Earn 10 points per map column, 100 per enemy destroyed, and 1,000 for defeating the boss. Your best score is saved in this browser.
-- **Practice** · Start at the opening flyover, space combat, second flyover, or boss. Half speed and unlimited fuel are optional. Practice leaves your arcade best alone.
-- **Sound** · Use the Sound button to mute or unmute. The browser activates audio on the first game input.
+- **Campaign** · Finish Original Mission to unlock Orbital Ambush, then survive the ambush to reach Foundry Run. Advance from the results screen to carry your score into the next level.
+- **Practice** · Jump to either new level or to the opening flyover, space combat, second flyover, or original boss. Half speed and unlimited fuel are optional. Practice leaves your arcade best alone.
+- **Audio** · Each campaign level plays one of the three supplied RandomMusic tracks. The Music and Sound buttons control the soundtrack and effects separately.
 
 ## GitHub Pages
 
