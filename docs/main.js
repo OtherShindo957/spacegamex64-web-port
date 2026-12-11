@@ -1,7 +1,7 @@
-import { FlightSession, practiceSections } from "./session.js";
-import { FlightMusic } from "./music.js";
+import { FlightSession, practiceSections } from "./session.js?v=campaign-1";
+import { FlightMusic } from "./music.js?v=campaign-1";
 import { FlightSound } from "./sound.js";
-import { GameDisplay } from "./render.js";
+import { GameDisplay } from "./render.js?v=campaign-1";
 
 const gamePage = document.querySelector("main");
 const canvas = document.querySelector("#screen");

@@ -1,5 +1,5 @@
-import { SpaceGame } from "./engine.js";
-import { levels } from "./levels.js";
+import { SpaceGame } from "./engine.js?v=campaign-1";
+import { levels } from "./levels.js?v=campaign-1";
 
 export const practiceSections = {
   launch: { label: "Opening flyover", column: 0 },
