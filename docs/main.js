@@ -1,8 +1,8 @@
 import { FlightParticles, skins } from "./visuals.js?v=flight-deck-1";
-import { FlightSession, practiceSections } from "./session.js?v=coop-2";
-import { FlightMusic } from "./music.js?v=flight-deck-1";
-import { FlightSound } from "./sound.js";
-import { GameDisplay } from "./render.js?v=coop-2";
+import { FlightSession, practiceSections } from "./session.js?v=rescue-1";
+import { FlightMusic } from "./music.js?v=rescue-1";
+import { FlightSound } from "./sound.js?v=rescue-1";
+import { GameDisplay } from "./render.js?v=rescue-1";
 
 const gamePage = document.querySelector("main");
 const canvas = document.querySelector("#screen");
@@ -167,6 +167,11 @@ async function start() {
   const touchPicker = document.querySelector("#touch-style");
   const effects = document.querySelector("#effects");
   const debug = document.querySelector("#debug");
+  const ghost = document.querySelector("#ghost");
+  const aim = document.querySelector("#aim-guide");
+  const musicVolume = document.querySelector("#music-volume");
+  const effectsVolume = document.querySelector("#effects-volume");
+  const modeButtons = ["tutorial", "survival", "rush", "boss-guide"].map(id => document.getElementById(id));
   const debugHud = document.querySelector("#debug-hud");
   const bossHud = document.querySelector("#boss-hud");
   const bossHealth = document.querySelector("#boss-health");
@@ -185,7 +190,7 @@ async function start() {
   function syncMusic() {
     musicButton.textContent = music.enabled ? "Music on" : "Music off";
     musicButton.setAttribute("aria-pressed", String(music.enabled));
-    music.update(session.level.track, session.phase === "flight" && !paused);
+    music.update(session.bossMode && session.levelIndex ? 3 : session.level.track, session.phase === "flight" && !paused);
   }
   musicButton.addEventListener("click", () => {
     music.toggle();
@@ -201,9 +206,15 @@ async function start() {
   touchPicker.value = saved.touch === "stick" ? "stick" : "pad";
   effects.checked = saved.particles !== false;
   debug.checked = saved.debug === true;
+  ghost.checked = saved.ghost === true;
+  aim.checked = saved.aim === true;
+  musicVolume.value = Number.isFinite(saved.musicVolume) ? saved.musicVolume : 35;
+  effectsVolume.value = Number.isFinite(saved.effectsVolume) ? saved.effectsVolume : 100;
 
   function applySettings(persist) {
     display.skin = skinPicker.value;
+    music.volume = music.audio.volume = Number(musicVolume.value) / 100;
+    sound.volume = Number(effectsVolume.value) / 100;
     gamePage.dataset.skin = skinPicker.value;
     joystick.hidden = touchPicker.value !== "stick";
     document.querySelector(".direction-pad").hidden = !joystick.hidden;
@@ -215,6 +226,7 @@ async function start() {
       try {
         localStorage.setItem("spacegame.settings", JSON.stringify({
           skin: skinPicker.value, touch: touchPicker.value, particles: effects.checked, debug: debug.checked,
+          ghost: ghost.checked, aim: aim.checked, musicVolume: Number(musicVolume.value), effectsVolume: Number(effectsVolume.value),
         }));
       } catch {}
     }
@@ -256,6 +268,7 @@ async function start() {
     const view = `${session.mode}:${session.levelIndex}:${session.section}:${session.phase}:${paused}:${session.slow}`;
     if (view !== previousView) {
       play.hidden = practice.hidden = coop.hidden = !title;
+      for (const button of modeButtons) button.hidden = !title;
       coOpActive = session.mode === "coop";
       gamePage.classList.toggle("on-title", title);
       pause.hidden = restart.hidden = title;
@@ -263,16 +276,24 @@ async function start() {
       pause.textContent = paused ? "Resume" : "Pause";
       overlay.hidden = !paused && !finished;
       result.textContent = paused ? "Paused" : session.phase === "cleared"
-        ? session.ranked && !session.hasNextLevel ? "Campaign cleared" : "Level cleared"
+        ? session.mode === "tutorial" ? "Flight training complete"
+          : session.ranked && !session.hasNextLevel ? "Campaign cleared" : "Level cleared"
         : "Ship lost";
       resultScore.hidden = paused || !session.ranked;
       resultScore.textContent = `Final score ${session.score.toLocaleString()}`;
-      continueFlight.textContent = paused ? "Resume flight" : finished && session.phase === "cleared" && session.hasNextLevel
-        ? "Next level" : "Fly again";
-      scoreBox.hidden = session.mode === "practice";
+      continueFlight.textContent = paused ? "Resume flight"
+        : session.phase === "cleared" && session.mode === "tutorial" ? "Play arcade"
+        : session.phase === "cleared" && session.mode === "boss-guide" && !session.hasNextLevel ? "Start Boss Rush"
+        : session.phase === "cleared" && session.hasNextLevel ? "Next level" : "Fly again";
+      scoreBox.hidden = !title && !session.ranked;
       flightMode.textContent = session.mode === "practice"
         ? `Practice · ${practiceSections[session.section].label}${session.slow ? " · Half speed" : ""}`
-        : title ? "Arcade" : `${coOpActive ? "Local co-op" : "Arcade"} · ${session.level.label}`;
+        : title ? "Arcade" : {
+          tutorial: "Flight tutorial",
+          survival: "Endless Survival",
+          rush: "Boss Rush",
+          "boss-guide": "Boss Rush tutorial",
+        }[session.mode] ?? `${coOpActive ? "Local co-op" : "Arcade"} · ${session.level.label}`;
       instructions.innerHTML = title
         ? "<span><kbd>←</kbd> <kbd>→</kbd> Change ship</span><span><kbd>Space</kbd> Start</span>"
         : coOpActive ? "<span>P1 <kbd>WASD</kbd> + <kbd>Z</kbd></span><span>P2 <kbd>↑↓←→</kbd> + <kbd>Right Shift</kbd> / <kbd>/</kbd></span><span><kbd>P</kbd> Pause</span>"
@@ -303,6 +324,7 @@ async function start() {
     const health = session.bossHealth;
     if (lastHealth !== health) {
       bossHud.hidden = !health;
+      bossHealth.max = session.bossMode && session.levelIndex ? 8 : 6;
       bossHealth.value = health;
       lastHealth = health;
     }
@@ -336,6 +358,14 @@ async function start() {
   }
 
   play.disabled = practice.disabled = coop.disabled = false;
+  for (const button of modeButtons) {
+    button.disabled = false;
+    button.addEventListener("click", () => {
+      sound.unlock();
+      changeFlight(() => session.begin(button.id));
+      button.blur();
+    });
+  }
   coop.addEventListener("click", () => {
     sound.unlock();
     changeFlight(() => session.begin("coop"));
@@ -366,7 +396,9 @@ async function start() {
   continueFlight.addEventListener("click", () => {
     sound.unlock();
     if (paused) togglePause();
+    else if (session.phase === "cleared" && session.mode === "tutorial") changeFlight(() => session.begin("arcade"));
     else if (session.phase === "cleared" && session.hasNextLevel) changeFlight(() => session.nextLevel());
+    else if (session.phase === "cleared" && session.mode === "boss-guide") changeFlight(() => session.begin("rush"));
     else changeFlight(() => session.retry());
     continueFlight.blur();
   });
@@ -423,6 +455,9 @@ async function start() {
       display.game = session.game;
       display.wingman = session.wingman;
       display.leadPilot = session.leadPilot;
+      display.ghost = ghost.checked && session.mode === "arcade" ? session.ghost.position(session.levelIndex) : null;
+      display.aimGuide = session.mode !== "title" && (aim.checked || session.mode === "boss-guide");
+      display.rescue = session.rescue;
       syncView();
       if (debug.checked) {
         debugFrames += Number(needsDraw);

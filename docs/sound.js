@@ -8,6 +8,7 @@ const effects = {
 export class FlightSound {
   constructor() {
     this.context = null;
+    this.volume = 1;
     this.muted = false;
     try {
       this.muted = localStorage.getItem("spacegame.muted") === "true";
@@ -39,6 +40,7 @@ export class FlightSound {
 
   play(event) {
     if (this.muted || this.context?.state !== "running" || !effects[event]) return;
+    if (this.volume === 0) return;
     const [waveform, start, end, duration, volume] = effects[event];
     const { context } = this;
     const oscillator = context.createOscillator();
@@ -47,7 +49,7 @@ export class FlightSound {
     oscillator.type = waveform;
     oscillator.frequency.setValueAtTime(start, now);
     oscillator.frequency.exponentialRampToValueAtTime(end, now + duration);
-    gain.gain.setValueAtTime(volume, now);
+    gain.gain.setValueAtTime(Math.max(0.001, volume * this.volume), now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
     oscillator.connect(gain).connect(context.destination);
     oscillator.start(now);

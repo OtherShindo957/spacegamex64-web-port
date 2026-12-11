@@ -64,7 +64,7 @@ export class GameDisplay {
         address = symbols.ENEMY + (i - 24) * constants.ENEMYOBJSIZE;
         if (memory.getUint8(address) & 4) continue;
       }
-      if (!memory.getUint8(address)) continue;
+      if (!memory.getUint8(address) || address === this.rescue?.address) continue;
       this.drawSprite(atlas, memory.getUint16(address + 2, true),
         memory.getUint8(address + 4), memory.getUint8(address + 6),
         i === 0 ? (this.leadPilot === 2 ? skins.jade.tint : skins[this.skin]?.tint) : null);
@@ -113,6 +113,47 @@ export class GameDisplay {
     }
     context.putImageData(this.frame, 0, 0);
     this.particles?.draw(context);
+    if (this.ghost) {
+      const [x, y] = this.ghost;
+      context.globalAlpha = 0.55;
+      context.strokeStyle = "#85e4ff";
+      context.beginPath();
+      context.moveTo(x + 9, y + 21);
+      context.lineTo(x + 25, y + 13);
+      context.lineTo(x + 13, y + 11);
+      context.closePath();
+      context.stroke();
+      context.globalAlpha = 1;
+    }
+    if (this.aimGuide) {
+      const sprite = symbols.SPRITES;
+      const x = memory.getUint8(sprite + 4) + 26;
+      const y = memory.getUint8(sprite + 6) + 7;
+      context.fillStyle = "#8cefff91";
+      for (let dx = 6; x + dx < 243 && y - dx / 2 > 8; dx += 8) {
+        context.fillRect(x + dx, y - dx / 2, 2, 1);
+      }
+    }
+    if (this.rescue?.pod) {
+      const {x, y} = this.rescue;
+      context.fillStyle = "#0d6476";
+      context.fillRect(x - 7, y - 6, 14, 12);
+      context.fillStyle = "#baffed";
+      context.fillRect(x - 4, y - 1, 8, 2);
+      context.fillRect(x - 1, y - 4, 2, 8);
+    } else if (this.rescue) {
+      const { address } = this.rescue;
+      const x = memory.getUint8(address + 4);
+      const y = memory.getUint8(address + 6);
+      context.fillStyle = "#138d91";
+      context.fillRect(x + 3, y + 12, 27, 9);
+      context.fillRect(x + 10, y + 7, 11, 20);
+      context.fillStyle = "#aaffdc";
+      context.fillRect(x + 13, y + 13, 8, 6);
+      context.fillStyle = "#effffb";
+      context.font = "7px monospace";
+      context.fillText("RESCUE", x + 1, y + 5);
+    }
     if (this.wingman || this.leadPilot === 2) {
       context.fillStyle = "#c5ffe1";
       context.font = "8px monospace";

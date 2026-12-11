@@ -1,3 +1,4 @@
+import { ArcadeGhost } from "./ghost.js?v=rescue-1";
 import { Wingman } from "./wingman.js?v=coop-2";
 import { SpaceGame } from "./engine.js?v=campaign-1";
 import { levels } from "./levels.js?v=campaign-1";
@@ -17,6 +18,9 @@ export class FlightSession {
     this.memory = memory;
     this.notify = notify;
     this.best = readBest("spacegame.best");
+    this.ghost = new ArcadeGhost();
+    this.survivalBest = readBest("spacegame.survivalBest");
+    this.rushBest = readBest("spacegame.rushBest");
     this.coopBest = readBest("spacegame.coopBest");
     this.game = this.freshGame(0);
     this.mode = "title";
@@ -39,7 +43,36 @@ export class FlightSession {
     return levels[this.levelIndex];
   }
 
+  get bossMode() {
+    return this.mode === "rush" || this.mode === "boss-guide";
+  }
+
+  get bossAltitude() {
+    return this.game.memory.getUint8(this.game.symbols.ENEMY + 12);
+  }
+
   get objective() {
+    if (this.phase !== "flight") return "";
+    if (this.mode === "tutorial") {
+      return [
+        "1 / 4 · Fly right with D, →, or touch steering",
+        "2 / 4 · Descend with S or ↓. Down lowers your altitude",
+        "3 / 4 · Climb with W or ↑ to gain altitude again",
+        "4 / 4 · Hold Space, Z, or Fire to launch a bolt",
+      ][this.lesson];
+    }
+    if (this.mode === "survival") return `Wave ${this.wave || 1} · Destroy fuel tanks to stay in the fight`;
+    if (this.mode === "boss-guide") {
+      if (!this.bossHealth) return "Boss defeated";
+      const altitude = this.game.memory.getUint8(this.game.symbols.SHIPALT);
+      if (altitude !== this.bossAltitude) return `Match altitude ${this.bossAltitude} · ${altitude > this.bossAltitude ? "Descend with S or ↓" : "Climb with W or ↑"}`;
+      return "Altitude matched · Aim the dotted shot line through the boss and fire";
+    }
+    if (this.mode === "rush") return `Boss ${this.levelIndex ? "2" : "1"} / 2 · Target altitude ${this.bossAltitude}`;
+    if (this.mode === "coop" && this.pilotAlive.some(alive => !alive)) {
+      if (this.rescue) return this.rescue.pod ? "Fly through the rescue pod" : "Destroy the rescue carrier";
+      return this.rescueCount ? "Rescue used for this mission" : "Watch for the rescue carrier";
+    }
     if (this.phase !== "flight" || this.levelIndex === 0) return "";
     const { memory, symbols } = this.game;
     const distance = memory.getUint8(symbols.COLUMNTICK) - this.level.start;
@@ -50,25 +83,32 @@ export class FlightSession {
   }
 
   get hasNextLevel() {
-    return this.ranked && this.levelIndex + 1 < levels.length;
+    if (this.bossMode) return this.levelIndex === 0;
+    return (this.mode === "arcade" || this.mode === "coop") && this.levelIndex + 1 < levels.length;
   }
 
   get ranked() {
-    return this.mode === "arcade" || this.mode === "coop";
+    return ["arcade", "coop", "survival", "rush"].includes(this.mode);
+  }
+
+  get bestField() {
+    return {coop: "coopBest", survival: "survivalBest", rush: "rushBest"}[this.mode] ?? "best";
   }
 
   get bestScore() {
-    return this.mode === "coop" ? this.coopBest : this.best;
+    return this[this.bestField];
   }
 
   get bossHealth() {
     if (this.phase !== "flight") return 0;
     const { memory, symbols } = this.game;
     return memory.getUint8(symbols.ENEMY + 2) === 0x34 && memory.getUint8(symbols.ENEMY)
-      ? Math.min(6, memory.getUint8(symbols.ENEMY + 1) >> 2) : 0;
+      ? memory.getUint8(symbols.ENEMY + 1) >> 2 : 0;
   }
 
   begin(mode, section = "launch", slow = false, unlimited = false, levelIndex = 0, score = 0) {
+    this.saveGhost();
+    if (mode === "arcade" && (!levelIndex || this.mode !== "arcade")) this.ghost.start();
     this.game = this.freshGame(this.game.spriteVersion);
     this.game.run("RESETGAME");
     this.game.memory.setUint8(this.game.symbols.TITLEON, 0);
@@ -76,20 +116,52 @@ export class FlightSession {
     this.wingman = mode === "coop" ? new Wingman() : null;
     this.leadPilot = 1;
     this.pilotAlive = [true, mode === "coop"];
+    this.rescue = null;
+    this.rescueCount = 0;
+    this.rescueDelay = 192;
+    this.lesson = 0;
+    this.wave = 0;
     this.section = section;
     this.slow = slow;
     this.unlimited = unlimited;
     this.levelIndex = mode === "practice" ? practiceSections[section].level ?? 0 : levelIndex;
     this.entryScore = this.score = score;
+    this.ghostEntry = this.ghost.tick;
     this.phase = "flight";
 
-    const target = this.level.start ?? (mode === "practice" ? practiceSections[section].column : 0);
+    const target = this.bossMode ? (levelIndex ? 0xc2 : 0xf6)
+      : mode === "survival" ? 0x6f
+      : this.level.start ?? (mode === "practice" ? practiceSections[section].column : 0);
     if (target) this.loadSection(target);
-    if (this.levelIndex) {
+    if (this.levelIndex || this.bossMode || mode === "survival") {
       const { memory, symbols, constants } = this.game;
       const length = constants.NUMBEROFENEMY * constants.ENEMYOBJSIZE;
       new Uint8Array(memory.buffer, symbols.ENEMY, length).fill(0);
       this.game.onColumn = () => this.spawnWave();
+    }
+    const { memory, symbols } = this.game;
+    if (mode === "tutorial" || this.bossMode) memory.setUint8(symbols.PAUSESCROLL, 1);
+    if (this.bossMode) {
+      this.spawn([4, 172, levelIndex ? 83 : 66, 2]);
+      if (levelIndex) {
+        memory.setUint8(symbols.ENEMY + 1, 32);
+        memory.setUint8(symbols.ENEMY + 12, 1);
+      }
+    }
+    if (mode === "survival") {
+      const loopOffset = memory.getBigUint64(symbols.GAMEMAPOFFSET, true);
+      let columns = 0;
+      this.game.onColumn = () => {
+        if (++columns % 32 === 0) memory.setBigUint64(symbols.GAMEMAPOFFSET, loopOffset, true);
+        if (columns % 24 === 0) this.spawn([0x25, 226, 102, 1]);
+        if (columns % Math.max(2, 7 - Math.floor(columns / 42)) !== 0) return;
+        this.wave++;
+        const count = Math.min(5, 1 + Math.floor(this.wave / 4));
+        for (let i = 0; i < count; i++) {
+          this.spawn([i === 0 && this.wave % 3 === 0 ? 0x11 : 0x19,
+            229 + i * 3, 38 + (this.wave * 13 + i * 24) % 90, (this.wave + i) % 4]);
+        }
+      };
     }
   }
 
@@ -129,19 +201,29 @@ export class FlightSession {
     this.game.run("SPAWNENEMY", [() => BigInt(x), () => BigInt(y), () => BigInt(altitude)]);
   }
 
+  saveGhost() {
+    if (this.mode === "arcade") this.ghost.save(this.score, this.best);
+  }
+
   title() {
+    this.saveGhost();
     this.game = this.freshGame(this.game.spriteVersion);
     this.mode = "title";
     this.wingman = null;
+    this.rescue = null;
     this.phase = "title";
     this.levelIndex = 0;
     this.score = 0;
   }
 
   retry() {
-    if (this.phase === "cleared" && !this.hasNextLevel && this.ranked) {
+    if (this.phase === "cleared" && !this.hasNextLevel && (this.ranked || this.bossMode)) {
       this.begin(this.mode);
       return;
+    }
+    if (this.mode === "arcade" && this.levelIndex) {
+      this.saveGhost();
+      this.ghost.rewind(this.ghostEntry);
     }
     this.begin(this.mode, this.section, this.slow, this.unlimited, this.levelIndex, this.entryScore);
   }
@@ -156,11 +238,9 @@ export class FlightSession {
     if (!this.ranked) return;
     this.score += points;
     if (this.score > this.bestScore) {
-      const coop = this.mode === "coop";
-      if (coop) this.coopBest = this.score;
-      else this.best = this.score;
+      this[this.bestField] = this.score;
       try {
-        localStorage.setItem(coop ? "spacegame.coopBest" : "spacegame.best", String(this.score));
+        localStorage.setItem(`spacegame.${this.bestField}`, String(this.score));
       } catch {
         // The score still works for this page if storage is disabled.
       }
@@ -172,10 +252,72 @@ export class FlightSession {
       this.phase = "crashed";
       return;
     }
-    if (event === "enemy") this.addScore(100);
+    if (event === "fire" && this.mode === "tutorial" && this.lesson === 3) this.phase = "cleared";
+    if (event === "enemy") {
+      this.addScore(100);
+      const address = Number(this.game.registers[3]);
+      if (this.rescue?.address === address) {
+        const { memory } = this.game;
+        this.rescue = { pod: true, x: memory.getUint8(address + 4) + 15,
+          y: memory.getUint8(address + 6) + 14, ticks: 1400 };
+      }
+    }
     const { memory, symbols, registers } = this.game;
     const address = event === "enemy" ? Number(registers[3]) : symbols.SPRITES;
     this.notify(event, x ?? memory.getUint8(address + 4) + 16, y ?? memory.getUint8(address + 6) + 16);
+  }
+
+  updateRescue() {
+    if (this.pilotAlive.every(Boolean) || this.pilotAlive.every(alive => !alive) || this.rescueCount) return;
+    const { memory, symbols, constants } = this.game;
+    const x = memory.getUint8(symbols.SPRITES + 4) + 15;
+    const y = memory.getUint8(symbols.SPRITES + 6) + 14;
+    if (this.rescue?.pod) {
+      const pod = this.rescue;
+      pod.x = Math.max(28, pod.x - 0.18);
+      if (Math.abs(x - pod.x) < 17 && Math.abs(y - pod.y) < 17) {
+        const revived = this.leadPilot === 1 ? new Wingman() : Wingman.fromLead(this.game);
+        if (this.leadPilot === 2) {
+          const replacement = new Wingman();
+          replacement.x = Math.max(0, revived.x - 24);
+          replacement.y = revived.y;
+          replacement.fuel = 128;
+          replacement.takeLead(this.game);
+          this.leadPilot = 1;
+        } else {
+          revived.x = Math.max(0, x - 54);
+          revived.y = memory.getUint8(symbols.SHIPY);
+          revived.fuel = 128;
+        }
+        this.wingman = revived;
+        this.pilotAlive = [true, true];
+        this.rescueCount++;
+        this.rescue = null;
+        this.notify("clear", x, y);
+      } else if (--pod.ticks <= 0) {
+        this.rescue = null;
+      }
+      return;
+    }
+    if (this.rescue && memory.getUint8(this.rescue.address)) return;
+    this.rescue = null;
+    if (--this.rescueDelay > 0) return;
+    this.rescueDelay = 360;
+    for (let i = 4; i < constants.NUMBEROFENEMY; i++) {
+      const address = symbols.ENEMY + i * constants.ENEMYOBJSIZE;
+      if (memory.getUint8(address)) continue;
+      // Give the carrier a native enemy hitbox so either pilot's bolts can shoot it.
+      const carrierX = 199;
+      const carrierY = Math.max(24, y - Math.floor((carrierX - x) / 2));
+      memory.setUint16(address, 1, true);
+      memory.setUint16(address + 2, 0x19, true);
+      memory.setUint16(address + 4, carrierX, true);
+      memory.setUint16(address + 6, carrierY, true);
+      memory.setUint32(address + 8, 0x0e190804, true);
+      memory.setUint16(address + 12, memory.getUint8(symbols.SHIPALT), true);
+      this.rescue = {address};
+      break;
+    }
   }
 
   stepCoop(keys) {
@@ -235,11 +377,29 @@ export class FlightSession {
     const column = memory.getUint8(symbols.COLUMNTICK);
     const hit = memory.getUint8(symbols.HIT);
     const winning = memory.getUint8(symbols.WINTIMER) > 0;
-    if (this.unlimited && this.mode === "practice") memory.setUint8(symbols.SHIPFUEL, 255);
+    if (this.mode === "tutorial" || this.mode === "boss-guide" || (this.unlimited && this.mode === "practice")) memory.setUint8(symbols.SHIPFUEL, 255);
     if (this.mode === "coop") this.stepCoop(keys);
     else this.game.step(keys);
 
     const nextColumn = memory.getUint8(symbols.COLUMNTICK);
+    if (this.mode === "coop" && !memory.getUint8(symbols.HIT) && !this.game.title) this.updateRescue();
+    if (this.mode === "survival" || this.mode === "rush") {
+      if (memory.getUint8(symbols.NOFUEL)) memory.setUint8(symbols.HIT, 1);
+    }
+    if (this.mode === "tutorial") {
+      const x = memory.getUint8(symbols.SHIPX);
+      const y = memory.getUint8(symbols.SHIPY);
+      if (this.lesson === 0 && x >= 8) this.lesson = 1;
+      if (this.lesson === 1 && y >= 30) this.lesson = 2;
+      if (this.lesson === 2 && y <= 26) this.lesson = 3;
+    }
+    if (this.mode === "boss-guide") memory.setUint8(symbols.HIT, 0);
+    if (this.mode === "arcade" && !this.game.title && this.phase === "flight") {
+      const sprite = symbols.SPRITES;
+      this.ghost.step(this.levelIndex, memory.getUint8(sprite + 4), memory.getUint8(sprite + 6),
+        memory.getUint8(sprite + 2));
+    }
+    if (this.mode === "survival" && nextColumn < column) this.addScore(10);
     if (nextColumn > column) this.addScore((nextColumn - column) * 10);
     if (this.mode !== "coop" && !hit && memory.getUint8(symbols.HIT)) this.handleEvent("crash");
     if (!winning && memory.getUint8(symbols.WINTIMER)) {
@@ -252,6 +412,7 @@ export class FlightSession {
       this.addScore(500);
       this.handleEvent("clear");
     }
+    if (this.phase !== "flight") this.saveGhost();
   }
 }
 

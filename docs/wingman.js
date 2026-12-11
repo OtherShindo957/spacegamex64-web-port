@@ -9,6 +9,17 @@ export class Wingman {
     this.frame = 0;
   }
 
+  static fromLead(game) {
+    const { memory, symbols } = game;
+    const pilot = new Wingman();
+    pilot.x = memory.getUint8(symbols.SHIPX);
+    pilot.y = memory.getUint8(symbols.SHIPY);
+    pilot.fuel = memory.getUint8(symbols.SHIPFUEL);
+    pilot.fuelTicks = memory.getUint8(symbols.FUELFRAMERULEC) * 2;
+    pilot.cooldown = memory.getUint8(symbols.BOLTCOOLDOWN) * 2;
+    return pilot;
+  }
+
   get screenX() {
     return 12 + (this.x | 0);
   }

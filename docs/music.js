@@ -2,6 +2,7 @@ export class FlightMusic {
   constructor() {
     this.audio = document.querySelector("#soundtrack");
     this.track = 0;
+    this.volume = 0.35;
     const opus = this.audio.canPlayType('audio/ogg; codecs="opus"');
     this.extension = opus ? "ogg" : "mp3";
     this.audio.addEventListener("error", () => {
@@ -36,7 +37,7 @@ export class FlightMusic {
     if (track !== this.track) {
       this.track = track;
       this.audio.src = `./track-${track}.${this.extension}`;
-      this.audio.volume = 0.35;
+      this.audio.volume = this.volume;
     }
     if (this.audio.paused) this.audio.play().catch(() => {});
   }
