@@ -10,6 +10,7 @@ export class SpaceGame {
     this.zero = false;
     this.carry = false;
     this.random = random;
+    this.onEvent = () => {};
     this.run("INITTITLE");
   }
 
@@ -95,6 +96,8 @@ export class SpaceGame {
           this.run(a, instructions[pc - 1].slice(2).map(operand => () =>
             this.read(operand, this.width(operand) || 64, parameters)));
           continue;
+        case "EVENT": this.onEvent(a); continue;
+        case "END_FRAME": this.onEvent(a); return;
         case "TITLE_IMAGE": continue;  // The canvas presents the original title layers.
         case "RNG":
           this.registers[0] = this.random();

@@ -56,3 +56,51 @@ footer { color: #96a7c3; text-align: center; font-size: .85rem; }
   .actions { gap: .3rem; }
   .actions button { font-size: .8rem; padding: .45rem; }
 }
+[hidden] { display: none !important; }
+.hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem 1.25rem;
+  padding: .5rem .8rem;
+  margin-bottom: .45rem;
+  border: 1px solid #34445f;
+  border-radius: .5rem;
+  color: #bbc9e4;
+  font-size: .88rem;
+  font-variant-numeric: tabular-nums;
+}
+.hud strong { color: #eef3ff; margin-left: .3rem; }
+#flight-mode { margin-right: auto; color: #8cddff; }
+.flight-actions { justify-content: center; margin-top: .75rem; flex-wrap: wrap; }
+#play, #continue-flight, #practice-settings button { background: #214568; }
+.flight-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: .8rem;
+  background: #090d17e8;
+  text-align: center;
+  padding: 1rem;
+}
+.flight-overlay h2, .flight-overlay p { margin: 0; }
+.flight-overlay .actions { justify-content: center; flex-wrap: wrap; }
+#practice-settings {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .75rem 1rem;
+  padding: .8rem;
+  margin-top: .7rem;
+  border: 1px solid #34445f;
+  border-radius: .5rem;
+  background: #121b2e;
+}
+#practice-settings label { display: flex; align-items: center; gap: .35rem; }
+#practice-settings select { border: 1px solid #526987; border-radius: .25rem; font: inherit; padding: .3rem; }
+@media (any-pointer: coarse) {
+  .cabinet, main:fullscreen .cabinet { height: min(48dvh, 570px); }
+}

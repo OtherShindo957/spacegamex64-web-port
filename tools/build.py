@@ -156,6 +156,10 @@ def compile_program(lines, symbols, constants):
     jumps = {"JMP", "JZ", "JNZ", "JB", "JBE", "JA", "JAE", "LOOP"}
     instructions = {"MOV", "LEA", "CMP", "TEST", "ADD", "SUB", "INC", "DEC",
                     "AND", "OR", "XOR", "SHL", "SHR", "PUSH", "POP", "MUL", "DIV"}
+    web_events = {
+        ("FIREBOLT", "FIREINTHEHOLE:"): "fire",
+        ("CHECKHITBOXES", "NORMALENEMYHIT:"): "enemy",
+    }
     routines = {}
     pending = ["INITTITLE", "TITLELOGIC", "GAMELOGIC"]
     while pending:
@@ -168,6 +172,9 @@ def compile_program(lines, symbols, constants):
         for line in body:
             if line.endswith(":"):
                 labels[line[:-1]] = len(code)
+                event = web_events.get((name, line))
+                if event:
+                    code.append(["EVENT", event])
                 continue
             mnemonic, _, arguments = line.partition(" ")
             operands = [value.strip() for value in arguments.split(",")] if arguments else []
@@ -182,6 +189,9 @@ def compile_program(lines, symbols, constants):
             if mnemonic in jumps:
                 code.append([mnemonic, arguments])
             elif mnemonic in macros:
+                if name == "GAMELOGIC" and mnemonic == "RESETGAME":
+                    code.append(["END_FRAME", "crash-complete"])
+                    continue
                 pending.append(mnemonic)
                 code.append(["CALL", mnemonic, *[operand(value, parameters) for value in operands]])
             elif mnemonic in instructions:

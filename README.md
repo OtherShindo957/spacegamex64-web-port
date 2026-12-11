@@ -13,7 +13,10 @@ python3 -m http.server 8000 --directory docs
 - **Title screen** · Left or right switches ship graphics. Space, Z or Enter starts.
 - **Flight** · Use WASD or the arrow keys. Hold Space or Z to fire.
 - **Touch** · Use the on-screen direction pad and Fire button.
-- Use **Restart** to return to the title screen.
+- **Pause and retry** · Press P or Escape to pause, and R to retry. You can return to the title from the pause or results screen.
+- **Arcade scoring** · Earn 10 points per map column, 100 per enemy destroyed, and 1,000 for defeating the boss. Your best score is saved in this browser.
+- **Practice** · Start at the opening flyover, space combat, second flyover, or boss. Half speed and unlimited fuel are optional. Practice leaves your arcade best alone.
+- **Sound** · Use the Sound button to mute or unmute. The browser activates audio on the first game input.
 
 ## GitHub Pages
 

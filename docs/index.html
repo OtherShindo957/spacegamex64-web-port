@@ -13,14 +13,39 @@
     <header>
       <h1>Space Game for x64</h1>
       <div class="actions">
-        <button type="button" id="restart" disabled>Restart</button>
+        <button type="button" id="mute" aria-pressed="false">Sound on</button>
         <button type="button" id="fullscreen">Fullscreen</button>
       </div>
     </header>
+    <div class="hud" aria-label="Flight status">
+      <span id="flight-mode">Arcade</span>
+      <span id="score-box">Score <strong id="score">0</strong></span>
+      <span>Best <strong id="best">0</strong></span>
+    </div>
     <section class="cabinet" id="cabinet" aria-label="Space Game">
       <canvas id="screen" width="1280" height="1024" aria-label="Space Game display"></canvas>
       <p id="status" role="status">Loading game…</p>
+      <section id="flight-overlay" class="flight-overlay" aria-labelledby="flight-result" hidden>
+        <h2 id="flight-result"></h2>
+        <p id="result-score" hidden></p>
+        <div class="actions">
+          <button type="button" id="continue-flight"></button>
+          <button type="button" id="return-title">Title screen</button>
+        </div>
+      </section>
     </section>
+    <div class="flight-actions actions">
+      <button type="button" id="play" disabled>Play arcade</button>
+      <button type="button" id="practice" disabled>Practice</button>
+      <button type="button" id="pause" hidden>Pause</button>
+      <button type="button" id="restart" hidden>Retry</button>
+    </div>
+    <form id="practice-settings" hidden>
+      <label>Start at <select name="section"></select></label>
+      <label><input type="checkbox" name="slow"> Half speed</label>
+      <label><input type="checkbox" name="unlimited" checked> Unlimited fuel</label>
+      <button type="submit">Start practice</button>
+    </form>
     <div class="instructions" id="instructions">
       <span><kbd>←</kbd> <kbd>→</kbd> Change ship</span>
       <span><kbd>Space</kbd> Start</span>
