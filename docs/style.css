@@ -108,3 +108,76 @@ footer { color: #96a7c3; text-align: center; font-size: .85rem; }
   header { flex-wrap: wrap; }
   header .actions { flex-wrap: wrap; }
 }
+
+body {
+  background:
+    radial-gradient(ellipse at 75% 0, #1d397d75, transparent 52%),
+    radial-gradient(ellipse at 0 60%, #13556c55, transparent 50%),
+    radial-gradient(circle at 1px 1px, #b9cfff50 1px, transparent 1.3px) 0 0 / 53px 57px,
+    #080e1a;
+}
+main { --accent: #89dcff; }
+main[data-skin="cobalt"] { --accent: #429fff; }
+main[data-skin="ember"] { --accent: #ff6737; }
+main[data-skin="jade"] { --accent: #3effa4; }
+main[data-skin="violet"] { --accent: #cd73ff; }
+main[data-skin="aurora"] { --accent: #ffda6e; }
+header { flex-wrap: wrap; }
+header .actions { flex-wrap: wrap; gap: .35rem; }
+.flight-actions { gap: .6rem; }
+.on-title .flight-actions button { min-width: 9rem; padding-block: .7rem; }
+.on-title .cabinet { border-color: color-mix(in srgb, var(--accent) 65%, #111); }
+#preferences {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .7rem 1rem;
+  margin: 0 0 .75rem;
+  padding: .8rem;
+  border: 1px solid #435777;
+  border-radius: .55rem;
+  background: #121e34;
+}
+#preferences select { font: inherit; color: inherit; background: #182a46; border: 1px solid #526987; border-radius: .25rem; padding: .25rem; }
+#boss-hud {
+  position: absolute;
+  inset: auto 1rem 1rem;
+  display: flex;
+  gap: .8rem;
+  align-items: center;
+  padding: .4rem .65rem;
+  background: #0a1024ec;
+  border: 1px solid #bb5a5f;
+  border-radius: .3rem;
+}
+#boss-health { flex: 1; accent-color: #ff654f; }
+#debug-hud {
+  position: absolute;
+  top: .65rem;
+  right: .65rem;
+  color: #a7ffda;
+  font: .72rem ui-monospace, monospace;
+  background: #0a1024ee;
+  padding: .3rem .45rem;
+  pointer-events: none;
+}
+#mission-buttons { width: 100%; flex-wrap: wrap; justify-content: center; }
+.joystick {
+  width: 6rem;
+  height: 6rem;
+  border-radius: 50%;
+  background: #192f4d;
+  border: 2px solid #647ba2;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+}
+.joystick span { width: 2.3rem; height: 2.3rem; background: var(--accent); border-radius: 50%; pointer-events: none; }
+@media (any-pointer: coarse) {
+  .touch-controls .fire { min-width: 5.3rem; min-height: 3.75rem; }
+  .direction-pad button { min-width: 3.2rem; min-height: 3rem; }
+}
+@media (any-pointer: coarse) and (orientation: landscape) {
+  .touch-controls { max-width: 70%; }
+  .cabinet, main:fullscreen .cabinet { height: 57dvh; }
+}

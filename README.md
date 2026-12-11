@@ -19,6 +19,11 @@ python3 -m http.server 8000 --directory docs
 - **Practice** · Jump to either new level or to the opening flyover, space combat, second flyover, or original boss. Half speed and unlimited fuel are optional. Practice leaves your arcade best alone.
 - **Audio** · Each campaign level plays one of the three supplied RandomMusic tracks. The Music and Sound buttons control the soundtrack and effects separately.
 
+- **Level select** · Pick any campaign mission or an original checkpoint in Practice. Both boss battles display their remaining hull.
+- **Local co-op** · Select its own mode on the title screen. Player 1 flies with WASD and fires with Z or Space. Player 2 steers with the arrows and fires with Right Shift. The escort shares the lead ship's run and fuel, and co-op has its own local best score.
+- **Settings** · Choose a ship skin, switch touch steering between D-pad and joystick, and toggle particles or the debug overlay. F3 also toggles the overlay.
+- **Compressed downloads** · The game program and graphics ship as gzip-compressed binary files. Browsers that support Opus load the smaller soundtrack, with MP3 as a fallback.
+
 ## GitHub Pages
 
 In the repository's **Settings → Pages**, select **Deploy from a branch**, then select **main** and **/docs**. The game uses relative URLs so it also runs under a repository subpath.
@@ -29,7 +34,7 @@ Deploy the contents of `docs/` as a static site. This is the complete web build 
 
 - **Bunny Sites CLI** · Set the deploy directory to `docs`. This folder already contains the built game.
 - **Existing Bunny Storage + Pull Zone** · Upload the contents of `docs/` to the site folder, then open `index.html` through the Pull Zone or configure it as the default document. Keep the files together so their relative URLs resolve.
-- If configuring headers manually, serve `.js` as JavaScript and `memory.bin` as an opaque binary file. The browser decompresses that asset itself, so don't set `Content-Encoding: gzip` merely because its stored bytes are gzipped.
+- If configuring headers manually, serve `.js` as JavaScript and `memory.bin` and `program.bin` as opaque binary files. The browser decompresses that asset itself, so don't set `Content-Encoding: gzip` merely because the stored bytes are gzipped.
 
 ## Rebuild
 

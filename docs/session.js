@@ -1,3 +1,4 @@
+import { Wingman } from "./wingman.js?v=flight-deck-1";
 import { SpaceGame } from "./engine.js?v=campaign-1";
 import { levels } from "./levels.js?v=campaign-1";
 
@@ -15,9 +16,11 @@ export class FlightSession {
     this.program = program;
     this.memory = memory;
     this.notify = notify;
-    this.best = readBest();
+    this.best = readBest("spacegame.best");
+    this.coopBest = readBest("spacegame.coopBest");
     this.game = this.freshGame(0);
     this.mode = "title";
+    this.wingman = null;
     this.score = 0;
     this.phase = "title";
     this.sections = new Map();
@@ -28,7 +31,7 @@ export class FlightSession {
     const game = new SpaceGame(this.program, this.memory.slice(0));
     const { memory, symbols } = game;
     memory.setUint8(symbols.SPRITEVERSION, version);
-    game.onEvent = event => this.handleEvent(event);
+    game.onEvent = (event, x, y) => this.handleEvent(event, x, y);
     return game;
   }
 
@@ -47,7 +50,22 @@ export class FlightSession {
   }
 
   get hasNextLevel() {
-    return this.mode === "arcade" && this.levelIndex + 1 < levels.length;
+    return this.ranked && this.levelIndex + 1 < levels.length;
+  }
+
+  get ranked() {
+    return this.mode === "arcade" || this.mode === "coop";
+  }
+
+  get bestScore() {
+    return this.mode === "coop" ? this.coopBest : this.best;
+  }
+
+  get bossHealth() {
+    if (this.phase !== "flight") return 0;
+    const { memory, symbols } = this.game;
+    return memory.getUint8(symbols.ENEMY + 2) === 0x34 && memory.getUint8(symbols.ENEMY)
+      ? Math.min(6, memory.getUint8(symbols.ENEMY + 1) >> 2) : 0;
   }
 
   begin(mode, section = "launch", slow = false, unlimited = false, levelIndex = 0, score = 0) {
@@ -55,6 +73,7 @@ export class FlightSession {
     this.game.run("RESETGAME");
     this.game.memory.setUint8(this.game.symbols.TITLEON, 0);
     this.mode = mode;
+    this.wingman = mode === "coop" ? new Wingman() : null;
     this.section = section;
     this.slow = slow;
     this.unlimited = unlimited;
@@ -111,14 +130,15 @@ export class FlightSession {
   title() {
     this.game = this.freshGame(this.game.spriteVersion);
     this.mode = "title";
+    this.wingman = null;
     this.phase = "title";
     this.levelIndex = 0;
     this.score = 0;
   }
 
   retry() {
-    if (this.phase === "cleared" && !this.hasNextLevel && this.mode === "arcade") {
-      this.begin("arcade");
+    if (this.phase === "cleared" && !this.hasNextLevel && this.ranked) {
+      this.begin(this.mode);
       return;
     }
     this.begin(this.mode, this.section, this.slow, this.unlimited, this.levelIndex, this.entryScore);
@@ -126,30 +146,34 @@ export class FlightSession {
 
   nextLevel() {
     if (this.phase === "cleared" && this.hasNextLevel) {
-      this.begin("arcade", "launch", false, false, this.levelIndex + 1, this.score);
+      this.begin(this.mode, "launch", false, false, this.levelIndex + 1, this.score);
     }
   }
 
   addScore(points) {
-    if (this.mode !== "arcade") return;
+    if (!this.ranked) return;
     this.score += points;
-    if (this.score > this.best) {
-      this.best = this.score;
+    if (this.score > this.bestScore) {
+      const coop = this.mode === "coop";
+      if (coop) this.coopBest = this.score;
+      else this.best = this.score;
       try {
-        localStorage.setItem("spacegame.best", String(this.best));
+        localStorage.setItem(coop ? "spacegame.coopBest" : "spacegame.best", String(this.score));
       } catch {
         // The score still works for this page if storage is disabled.
       }
     }
   }
 
-  handleEvent(event) {
+  handleEvent(event, x, y) {
     if (event === "crash-complete") {
       this.phase = "crashed";
       return;
     }
     if (event === "enemy") this.addScore(100);
-    this.notify(event);
+    const { memory, symbols, registers } = this.game;
+    const address = event === "enemy" ? Number(registers[3]) : symbols.SPRITES;
+    this.notify(event, x ?? memory.getUint8(address + 4) + 16, y ?? memory.getUint8(address + 6) + 16);
   }
 
   step(keys) {
@@ -170,26 +194,27 @@ export class FlightSession {
     const winning = memory.getUint8(symbols.WINTIMER) > 0;
     if (this.unlimited && this.mode === "practice") memory.setUint8(symbols.SHIPFUEL, 255);
     this.game.step(keys);
+    if (this.phase === "flight" && !this.game.title) this.wingman?.step(this.game, keys);
 
     const nextColumn = memory.getUint8(symbols.COLUMNTICK);
     if (nextColumn > column) this.addScore((nextColumn - column) * 10);
-    if (!hit && memory.getUint8(symbols.HIT)) this.notify("crash");
+    if (!hit && memory.getUint8(symbols.HIT)) this.handleEvent("crash");
     if (!winning && memory.getUint8(symbols.WINTIMER)) {
       this.addScore(1000);
-      this.notify("clear");
+      this.handleEvent("clear");
     }
     if (this.game.title) this.phase = "cleared";
     if (!memory.getUint8(symbols.HIT) && nextColumn === this.level.start + this.level.finish) {
       this.phase = "cleared";
       this.addScore(500);
-      this.notify("clear");
+      this.handleEvent("clear");
     }
   }
 }
 
-function readBest() {
+function readBest(key) {
   try {
-    const stored = Number(localStorage.getItem("spacegame.best"));
+    const stored = Number(localStorage.getItem(key));
     return Number.isSafeInteger(stored) && stored > 0 ? stored : 0;
   } catch {
     return 0;

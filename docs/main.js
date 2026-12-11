@@ -1,7 +1,8 @@
-import { FlightSession, practiceSections } from "./session.js?v=campaign-1";
-import { FlightMusic } from "./music.js?v=campaign-1";
+import { FlightParticles, skins } from "./visuals.js?v=flight-deck-1";
+import { FlightSession, practiceSections } from "./session.js?v=flight-deck-1";
+import { FlightMusic } from "./music.js?v=flight-deck-1";
 import { FlightSound } from "./sound.js";
-import { GameDisplay } from "./render.js?v=campaign-1";
+import { GameDisplay } from "./render.js?v=flight-deck-1";
 
 const gamePage = document.querySelector("main");
 const canvas = document.querySelector("#screen");
@@ -30,13 +31,19 @@ const keyMap = {
   ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
   Space: "fire", KeyZ: "fire", Enter: "fire",
 };
+const coop = document.querySelector("#coop");
+const coopKeys = {
+  ArrowUp: "p2up", ArrowDown: "p2down", ArrowLeft: "p2left", ArrowRight: "p2right", ShiftRight: "p2fire",
+};
+let coOpActive = false;
+const controlFor = code => (coOpActive && coopKeys[code]) || keyMap[code];
 const keyboard = new Set();
 const touches = new Map();
 const pending = new Set();
 
 window.addEventListener("keydown", event => {
   if (event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement) return;
-  const control = keyMap[event.code];
+  const control = controlFor(event.code);
   if (!control || (event.target instanceof HTMLButtonElement &&
       (event.code === "Space" || event.code === "Enter"))) return;
   event.preventDefault();
@@ -59,10 +66,49 @@ for (const button of document.querySelectorAll("[data-control]")) {
   }
 }
 
+const joystick = document.querySelector("#joystick");
+const knob = document.querySelector("#joystick-knob");
+const steering = new Set();
+let steeringPointer = null;
+
+function resetSteering() {
+  steering.clear();
+  steeringPointer = null;
+  knob.style.transform = "";
+}
+
+function moveStick(event) {
+  if (event.pointerId !== steeringPointer) return;
+  const rect = joystick.getBoundingClientRect();
+  const x = event.clientX - rect.left - rect.width / 2;
+  const y = event.clientY - rect.top - rect.height / 2;
+  const radius = rect.width / 3;
+  const scale = Math.min(1, radius / (Math.hypot(x, y) || 1));
+  knob.style.transform = `translate(${x * scale}px, ${y * scale}px)`;
+  steering.clear();
+  if (Math.abs(x) > 10) steering.add(x < 0 ? "left" : "right");
+  if (Math.abs(y) > 10) steering.add(y < 0 ? "up" : "down");
+}
+
+joystick.addEventListener("pointerdown", event => {
+  if (steeringPointer !== null) return;
+  event.preventDefault();
+  steeringPointer = event.pointerId;
+  joystick.setPointerCapture(event.pointerId);
+  moveStick(event);
+});
+joystick.addEventListener("pointermove", moveStick);
+for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  joystick.addEventListener(event, pointer => {
+    if (steeringPointer === pointer.pointerId) resetSteering();
+  });
+}
+
 function clearInput() {
   keyboard.clear();
   touches.clear();
   pending.clear();
+  resetSteering();
 }
 
 function showMute() {
@@ -101,14 +147,31 @@ function showError(error) {
 
 async function start() {
   const [programFile, memoryFile] = await Promise.all([
-    fetchFile("./program.json"), fetchFile("./memory.bin"),
+    fetchFile("./program.bin?v=flight-deck-1"), fetchFile("./memory.bin"),
   ]);
   const [program, initialMemory] = await Promise.all([
-    programFile.json(),
+    new Response(programFile.body.pipeThrough(new DecompressionStream("gzip"))).json(),
     new Response(memoryFile.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(),
   ]);
-  const session = new FlightSession(program, initialMemory, event => sound.play(event));
+  const particles = new FlightParticles();
+  const session = new FlightSession(program, initialMemory, (event, x, y) => {
+    sound.play(event);
+    particles.emit(event, x, y);
+  });
   const display = new GameDisplay(canvas, session.game);
+  display.particles = particles;
+  const options = document.querySelector("#options");
+  const preferences = document.querySelector("#preferences");
+  const skinPicker = document.querySelector("#skin");
+  const touchPicker = document.querySelector("#touch-style");
+  const effects = document.querySelector("#effects");
+  const debug = document.querySelector("#debug");
+  const debugHud = document.querySelector("#debug-hud");
+  const bossHud = document.querySelector("#boss-hud");
+  const bossHealth = document.querySelector("#boss-health");
+  let lastHealth;
+  let debugTime = 0;
+  let debugFrames = 0;
   let lastTime;
   let elapsed = 0;
   let paused = false;
@@ -128,6 +191,43 @@ async function start() {
     musicButton.blur();
   });
   syncMusic();
+
+  for (const [id, skin] of Object.entries(skins)) skinPicker.add(new Option(skin.name, id));
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem("spacegame.settings") ?? "{}") ?? {}; } catch {}
+  skinPicker.value = Object.hasOwn(skins, saved.skin) ? saved.skin : "classic";
+  touchPicker.value = saved.touch === "stick" ? "stick" : "pad";
+  effects.checked = saved.particles !== false;
+  debug.checked = saved.debug === true;
+
+  function applySettings(persist) {
+    display.skin = skinPicker.value;
+    gamePage.dataset.skin = skinPicker.value;
+    joystick.hidden = touchPicker.value !== "stick";
+    document.querySelector(".direction-pad").hidden = !joystick.hidden;
+    particles.enabled = effects.checked;
+    if (!particles.enabled) particles.items.length = 0;
+    debugHud.hidden = !debug.checked;
+    needsDraw = true;
+    if (persist) {
+      try {
+        localStorage.setItem("spacegame.settings", JSON.stringify({
+          skin: skinPicker.value, touch: touchPicker.value, particles: effects.checked, debug: debug.checked,
+        }));
+      } catch {}
+    }
+  }
+  applySettings(false);
+  preferences.addEventListener("change", () => {
+    clearInput();
+    applySettings(true);
+  });
+  options.addEventListener("click", () => {
+    preferences.hidden = !preferences.hidden;
+    options.setAttribute("aria-expanded", String(!preferences.hidden));
+    if (!preferences.hidden && session.phase === "flight" && !paused) togglePause();
+    options.blur();
+  });
   let lastScore;
   let lastBest;
   let lastObjective;
@@ -137,29 +237,43 @@ async function start() {
     settings.elements.section.add(new Option(section.label, key));
   }
 
+  for (const key of ["launch", "orbital", "foundry"]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = key === "launch" ? "Original Mission" : practiceSections[key].label;
+    button.addEventListener("click", () => {
+      settings.elements.section.value = key;
+      settings.elements.section.focus();
+    });
+    document.querySelector("#mission-buttons").append(button);
+  }
+
   function syncView() {
     const title = session.mode === "title";
     const finished = session.phase === "crashed" || session.phase === "cleared";
     const view = `${session.mode}:${session.levelIndex}:${session.section}:${session.phase}:${paused}:${session.slow}`;
     if (view !== previousView) {
-      play.hidden = practice.hidden = !title;
+      play.hidden = practice.hidden = coop.hidden = !title;
+      coOpActive = session.mode === "coop";
+      gamePage.classList.toggle("on-title", title);
       pause.hidden = restart.hidden = title;
       pause.disabled = finished;
       pause.textContent = paused ? "Resume" : "Pause";
       overlay.hidden = !paused && !finished;
       result.textContent = paused ? "Paused" : session.phase === "cleared"
-        ? session.mode === "arcade" && !session.hasNextLevel ? "Campaign cleared" : "Level cleared"
+        ? session.ranked && !session.hasNextLevel ? "Campaign cleared" : "Level cleared"
         : "Ship lost";
-      resultScore.hidden = paused || session.mode !== "arcade";
+      resultScore.hidden = paused || !session.ranked;
       resultScore.textContent = `Final score ${session.score.toLocaleString()}`;
       continueFlight.textContent = paused ? "Resume flight" : finished && session.phase === "cleared" && session.hasNextLevel
         ? "Next level" : "Fly again";
       scoreBox.hidden = session.mode === "practice";
       flightMode.textContent = session.mode === "practice"
         ? `Practice · ${practiceSections[session.section].label}${session.slow ? " · Half speed" : ""}`
-        : title ? "Arcade" : `Arcade · ${session.level.label}`;
+        : title ? "Arcade" : `${coOpActive ? "Local co-op" : "Arcade"} · ${session.level.label}`;
       instructions.innerHTML = title
         ? "<span><kbd>←</kbd> <kbd>→</kbd> Change ship</span><span><kbd>Space</kbd> Start</span>"
+        : coOpActive ? "<span>P1 <kbd>WASD</kbd> + <kbd>Z</kbd></span><span>P2 <kbd>↑↓←→</kbd> + <kbd>Right Shift</kbd></span><span><kbd>P</kbd> Pause</span>"
         : "<span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> Fly</span><span><kbd>Space</kbd> / <kbd>Z</kbd> Fire</span><span><kbd>P</kbd> Pause</span><span><kbd>R</kbd> Retry</span>";
       if (!title) settings.hidden = true;
       practice.setAttribute("aria-expanded", String(!settings.hidden));
@@ -176,9 +290,15 @@ async function start() {
       score.textContent = session.score.toLocaleString();
       lastScore = session.score;
     }
-    if (lastBest !== session.best) {
-      best.textContent = session.best.toLocaleString();
-      lastBest = session.best;
+    const health = session.bossHealth;
+    if (lastHealth !== health) {
+      bossHud.hidden = !health;
+      bossHealth.value = health;
+      lastHealth = health;
+    }
+    if (lastBest !== session.bestScore) {
+      best.textContent = session.bestScore.toLocaleString();
+      lastBest = session.bestScore;
     }
   }
 
@@ -191,6 +311,7 @@ async function start() {
   function changeFlight(action) {
     action();
     display.game = session.game;
+    particles.items.length = 0;
     needsDraw = true;
     paused = false;
     resetInput();
@@ -204,7 +325,12 @@ async function start() {
     syncView();
   }
 
-  play.disabled = practice.disabled = false;
+  play.disabled = practice.disabled = coop.disabled = false;
+  coop.addEventListener("click", () => {
+    sound.unlock();
+    changeFlight(() => session.begin("coop"));
+    coop.blur();
+  });
   play.addEventListener("click", () => {
     sound.unlock();
     changeFlight(() => session.begin("arcade"));
@@ -237,7 +363,14 @@ async function start() {
   returnTitle.addEventListener("click", () => changeFlight(() => session.title()));
 
   window.addEventListener("keydown", event => {
-    if (event.repeat || session.mode === "title") return;
+    if (event.repeat) return;
+    if (event.code === "F3") {
+      event.preventDefault();
+      debug.checked = !debug.checked;
+      applySettings(true);
+      return;
+    }
+    if (session.mode === "title") return;
     if (event.code === "KeyP" || event.code === "Escape") {
       if (event.code === "Escape" && document.fullscreenElement) return;
       event.preventDefault();
@@ -268,16 +401,29 @@ async function start() {
       if (elapsed >= activeTick && (session.phase === "title" || session.phase === "flight")) {
         needsDraw = true;
         const keys = Object.fromEntries([
-          ...[...keyboard].map(key => keyMap[key]), ...touches.values(), ...pending,
+          ...[...keyboard].map(controlFor), ...touches.values(), ...steering, ...pending,
         ].map(control => [control, true]));
         pending.clear();
         while (elapsed >= activeTick) {
           session.step(keys);
+          particles.step();
           elapsed -= activeTick;
         }
       }
       display.game = session.game;
+      display.wingman = session.wingman;
       syncView();
+      if (debug.checked) {
+        debugFrames += Number(needsDraw);
+        if (!debugTime) debugTime = now;
+        if (now - debugTime >= 500) {
+          const { memory, symbols } = session.game;
+          const fps = Math.round(debugFrames * 1000 / (now - debugTime));
+          debugHud.textContent = `${fps} renders/s · Column ${memory.getUint8(symbols.COLUMNTICK)} · Alt ${memory.getUint8(symbols.SHIPALT)} · Fuel ${memory.getUint8(symbols.SHIPFUEL)}`;
+          debugTime = now;
+          debugFrames = 0;
+        }
+      }
       if (needsDraw) {
         display.draw();
         needsDraw = false;

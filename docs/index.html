@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090d17">
   <title>Space Game for x64 · Web Port</title>
-  <link rel="stylesheet" href="./style.css?v=campaign-1">
-  <script type="module" src="./main.js?v=campaign-1"></script>
+  <link rel="stylesheet" href="./style.css?v=flight-deck-1">
+  <script type="module" src="./main.js?v=flight-deck-1"></script>
 </head>
 <body>
   <audio id="soundtrack" preload="none" loop></audio>
@@ -16,9 +16,16 @@
       <div class="actions">
         <button type="button" id="music" aria-pressed="true">Music on</button>
         <button type="button" id="mute" aria-pressed="false">Sound on</button>
+        <button type="button" id="options" aria-expanded="false" aria-controls="preferences">Settings</button>
         <button type="button" id="fullscreen">Fullscreen</button>
       </div>
     </header>
+    <section id="preferences" hidden aria-label="Settings">
+      <label>Ship skin <select id="skin"></select></label>
+      <label>Touch steering <select id="touch-style"><option value="pad">D-pad</option><option value="stick">Joystick</option></select></label>
+      <label><input type="checkbox" id="effects" checked> Particles</label>
+      <label><input type="checkbox" id="debug"> Debug overlay</label>
+    </section>
     <div class="hud" aria-label="Flight status">
       <span id="flight-mode">Arcade</span>
       <span id="objective" hidden></span>
@@ -27,6 +34,8 @@
     </div>
     <section class="cabinet" id="cabinet" aria-label="Space Game">
       <canvas id="screen" width="1280" height="1024" aria-label="Space Game display"></canvas>
+      <div id="boss-hud" hidden><label for="boss-health">Boss hull</label><progress id="boss-health" max="6" value="0"></progress></div>
+      <output id="debug-hud" hidden></output>
       <p id="status" role="status">Loading game…</p>
       <section id="flight-overlay" class="flight-overlay" aria-labelledby="flight-result" hidden>
         <h2 id="flight-result"></h2>
@@ -39,11 +48,13 @@
     </section>
     <div class="flight-actions actions">
       <button type="button" id="play" disabled>Play arcade</button>
-      <button type="button" id="practice" disabled>Practice</button>
+      <button type="button" id="practice" disabled>Level select / Practice</button>
+      <button type="button" id="coop" disabled>Local co-op</button>
       <button type="button" id="pause" hidden>Pause</button>
       <button type="button" id="restart" hidden>Retry</button>
     </div>
     <form id="practice-settings" hidden>
+      <div id="mission-buttons" class="actions" aria-label="Campaign levels"></div>
       <label>Start at <select name="section"></select></label>
       <label><input type="checkbox" name="slow"> Half speed</label>
       <label><input type="checkbox" name="unlimited" checked> Unlimited fuel</label>
@@ -59,6 +70,9 @@
         <button type="button" data-control="left" aria-label="Left">←</button>
         <button type="button" data-control="down" aria-label="Down">↓</button>
         <button type="button" data-control="right" aria-label="Right">→</button>
+      </div>
+      <div id="joystick" class="joystick" hidden aria-label="Touch steering joystick">
+        <span id="joystick-knob"></span>
       </div>
       <button type="button" class="fire" data-control="fire">Fire</button>
     </div>

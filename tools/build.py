@@ -215,7 +215,7 @@ def main():
     program = json.dumps({"symbols": {name: address for name, (address, _) in symbols.items()},
                           "constants": constants, "routines": routines}, separators=(",", ":"))
     OUTPUT.mkdir(exist_ok=True)
-    (OUTPUT / "program.json").write_text(program + "\n")
+    (OUTPUT / "program.bin").write_bytes(gzip.compress(program.encode("utf-8"), mtime=0))
     (OUTPUT / "memory.bin").write_bytes(gzip.compress(memory, mtime=0))
 
 

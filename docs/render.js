@@ -1,3 +1,5 @@
+import { skins } from "./visuals.js?v=flight-deck-1";
+
 // Draw the original BGRX tiles in the same layer order as RENDERGRAPHICS.
 export class GameDisplay {
   constructor(canvas, game) {
@@ -63,15 +65,20 @@ export class GameDisplay {
         if (memory.getUint8(address) & 4) continue;
       }
       if (!memory.getUint8(address)) continue;
-      const source = atlas + memory.getUint16(address + 2, true) * 4096;
-      const x = memory.getUint8(address + 4);
-      const y = memory.getUint8(address + 6);
-      for (let row = 0; row < 32; row++) {
-        const line = (y + row) * 256 + x;
-        for (let column = 0; column < 32; column++) {
-          const pixel = memory.getUint32(source + (row * 32 + column) * 4, true);
-          if (pixel) this.pixels[line + column] = pixel;
-        }
+      this.drawSprite(atlas, memory.getUint16(address + 2, true),
+        memory.getUint8(address + 4), memory.getUint8(address + 6),
+        i === 0 ? skins[this.skin]?.tint : null);
+    }
+  }
+
+  drawSprite(atlas, frame, x, y, tint) {
+    const { memory } = this.game;
+    const source = atlas + frame * 4096;
+    for (let row = 0; row < 32; row++) {
+      const line = (y + row) * 256 + x;
+      for (let column = 0; column < 32; column++) {
+        const pixel = memory.getUint32(source + (row * 32 + column) * 4, true);
+        if (pixel) this.pixels[line + column] = tint ? tintPixel(pixel, tint) : pixel;
       }
     }
   }
@@ -96,14 +103,24 @@ export class GameDisplay {
     this.drawTilemap(symbols.TILEMAP0, false, memory.getUint8(symbols.TM0XOFFSET),
       memory.getUint8(symbols.TM0YOFFSET));
     this.drawSprites();
+    if (this.wingman) {
+      this.drawSprite(symbols.SPRITETILES2, this.wingman.frame, this.wingman.x | 0,
+        this.wingman.screenY, skins.jade.tint);
+    }
     this.drawTilemap(symbols.TILEMAP1, true, 0, 0);
     for (let i = 0; i < this.framePixels.length; i++) {
       this.framePixels[i] = rgba(this.pixels[i]);
     }
     context.putImageData(this.frame, 0, 0);
+    this.particles?.draw(context);
   }
 }
 
 function rgba(pixel) {
   return 0xff000000 | ((pixel & 0xff) << 16) | (pixel & 0xff00) | ((pixel >>> 16) & 0xff);
+}
+
+function tintPixel(pixel, [red, green, blue]) {
+  const light = Math.max((pixel >>> 16) & 255, (pixel >>> 8) & 255, pixel & 255);
+  return ((red * light / 255) << 16) | ((green * light / 255) << 8) | (blue * light / 255);
 }

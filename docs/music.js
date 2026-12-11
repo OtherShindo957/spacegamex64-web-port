@@ -2,6 +2,14 @@ export class FlightMusic {
   constructor() {
     this.audio = document.querySelector("#soundtrack");
     this.track = 0;
+    const opus = this.audio.canPlayType('audio/ogg; codecs="opus"');
+    this.extension = opus ? "ogg" : "mp3";
+    this.audio.addEventListener("error", () => {
+      if (this.extension !== "ogg" || !this.track) return;
+      this.extension = "mp3";
+      this.audio.src = `./track-${this.track}.mp3`;
+      if (this.enabled && this.playing) this.audio.play().catch(() => {});
+    });
     this.enabled = true;
     try {
       this.enabled = localStorage.getItem("spacegame.music") !== "off";
@@ -20,13 +28,14 @@ export class FlightMusic {
   }
 
   update(track, playing) {
+    this.playing = playing;
     if (!this.enabled || !playing) {
       this.audio.pause();
       return;
     }
     if (track !== this.track) {
       this.track = track;
-      this.audio.src = `./track-${track}.mp3`;
+      this.audio.src = `./track-${track}.${this.extension}`;
       this.audio.volume = 0.35;
     }
     if (this.audio.paused) this.audio.play().catch(() => {});
