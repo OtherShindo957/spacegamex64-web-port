@@ -2,6 +2,10 @@
 
 A browser port of Inkbox's x86-64 UEFI game. It uses the original graphics, map, enemy patterns, collision and fuel systems. The browser runs the gameplay macros in JavaScript at 128 ticks per second and renders the original tile and sprite layers on Canvas.
 
+## Standalone download
+
+Open [Space-Game-Standalone.html](Space-Game-Standalone.html) on GitHub, select **Download raw file**, then open the downloaded HTML in your browser. Gameplay works offline. The soundtrack streams from jsDelivr when you're online.
+
 ## Play locally
 
 With Python 3 installed, run this from the repository root, then open [localhost:8000](http://localhost:8000/) in a modern browser.
