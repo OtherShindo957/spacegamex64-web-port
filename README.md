@@ -1,2 +1,38 @@
-# spacegamex64-web-port
-Browser port of Inkbox’s Space Game for x64.
+# Space Game for x64 · Web Port
+
+A browser port of Inkbox's x86-64 UEFI game. It uses the original graphics, map, enemy patterns, collision and fuel systems. The browser runs the gameplay macros in JavaScript at 128 ticks per second and renders the original tile and sprite layers on Canvas.
+
+## Play locally
+
+With Python 3 installed, run this from the repository root, then open [localhost:8000](http://localhost:8000/) in a modern browser.
+
+```sh
+python3 -m http.server 8000 --directory docs
+```
+
+- **Title screen** · Left or right switches ship graphics. Space, Z or Enter starts.
+- **Flight** · Use WASD or the arrow keys. Hold Space or Z to fire.
+- **Touch** · Use the on-screen direction pad and Fire button.
+- Use **Restart** to return to the title screen.
+
+## GitHub Pages
+
+In the repository's **Settings → Pages**, select **Deploy from a branch**, then select **main** and **/docs**. The game uses relative URLs so it also runs under a repository subpath.
+
+## Bunny.net
+
+Deploy the contents of `docs/` as a static site. This is the complete web build and includes `index.html`, the JavaScript and CSS, and the game data. It runs as-is from the site root or a subdirectory.
+
+- **Bunny Sites CLI** · Set the deploy directory to `docs`. This folder already contains the built game.
+- **Existing Bunny Storage + Pull Zone** · Upload the contents of `docs/` to the site folder, then open `index.html` through the Pull Zone or configure it as the default document. Keep the files together so their relative URLs resolve.
+- If configuring headers manually, serve `.js` as JavaScript and `memory.bin` as an opaque binary file. The browser decompresses that asset itself, so don't set `Content-Encoding: gzip` merely because its stored bytes are gzipped.
+
+## Rebuild
+
+```sh
+python3 tools/build.py
+```
+
+This regenerates the program and graphics bundle in `docs/` directly from the assembly and compressed graphics includes. The browser host handles timing, keyboard and touch input, and fullscreen. UEFI firmware and multiprocessor video output are replaced by Canvas rendering. See [the original README](README.uefi.md) for firmware build instructions.
+
+The original project is credited to Inkbox and licensed under [GPLv3](COPYING). The browser port is distributed under the same license.

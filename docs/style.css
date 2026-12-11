@@ -1,0 +1,58 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #090d17;
+  color: #eef3ff;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100dvh; }
+main { width: min(100% - 2rem, 720px); margin: auto; padding: 1.5rem 0; }
+header, .instructions, .actions { display: flex; align-items: center; gap: .75rem; }
+header { justify-content: space-between; margin-bottom: 1rem; }
+h1 { font-size: clamp(1.15rem, 4vw, 1.6rem); margin: 0; }
+button {
+  background: #172239;
+  color: inherit;
+  border: 1px solid #3c4e6b;
+  border-radius: .5rem;
+  padding: .55rem .8rem;
+  font: inherit;
+  cursor: pointer;
+}
+button:hover { background: #223454; }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible { outline: 2px solid #7cdcff; outline-offset: 3px; }
+.cabinet {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: min(70dvh, 570px);
+  background: #000;
+  border: 1px solid #34445f;
+  border-radius: .75rem;
+  overflow: hidden;
+}
+main:fullscreen { width: 100%; max-width: none; padding: .75rem; background: #090d17; overflow: auto; }
+main:fullscreen .cabinet { height: min(80dvh, 100dvh - 8rem); }
+canvas { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+#status { position: absolute; max-width: 85%; text-align: center; }
+.instructions { flex-wrap: wrap; justify-content: center; min-height: 3rem; color: #bbc9e4; }
+kbd { font: inherit; color: #eef3ff; border: 1px solid #435571; border-radius: .3rem; padding: .06rem .3rem; }
+.touch-controls { display: none; }
+footer { color: #96a7c3; text-align: center; font-size: .85rem; }
+@media (any-pointer: coarse) {
+  .cabinet, main:fullscreen .cabinet { height: min(54dvh, 570px); }
+  .touch-controls { display: flex; justify-content: space-between; align-items: center; margin: 0 auto 1rem; max-width: 27rem; }
+  .touch-controls button { min-width: 3rem; min-height: 2.75rem; touch-action: none; user-select: none; }
+  .touch-controls button:active { background: #385689; }
+  .direction-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: .2rem; }
+  .direction-pad button:first-child { grid-column: 2; }
+  .direction-pad button:nth-child(2) { grid-column: 1; }
+  .fire { padding: 1rem 1.15rem; }
+}
+@media (max-width: 430px) {
+  main { width: calc(100% - 1rem); }
+  header { gap: .4rem; }
+  .actions { gap: .3rem; }
+  .actions button { font-size: .8rem; padding: .45rem; }
+}

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d17">
+  <title>Space Game for x64 · Web Port</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Space Game for x64</h1>
+      <div class="actions">
+        <button type="button" id="restart" disabled>Restart</button>
+        <button type="button" id="fullscreen">Fullscreen</button>
+      </div>
+    </header>
+    <section class="cabinet" id="cabinet" aria-label="Space Game">
+      <canvas id="screen" width="1280" height="1024" aria-label="Space Game display"></canvas>
+      <p id="status" role="status">Loading game…</p>
+    </section>
+    <div class="instructions" id="instructions">
+      <span><kbd>←</kbd> <kbd>→</kbd> Change ship</span>
+      <span><kbd>Space</kbd> Start</span>
+    </div>
+    <div class="touch-controls" aria-label="Touch controls">
+      <div class="direction-pad">
+        <button type="button" data-control="up" aria-label="Up">↑</button>
+        <button type="button" data-control="left" aria-label="Left">←</button>
+        <button type="button" data-control="down" aria-label="Down">↓</button>
+        <button type="button" data-control="right" aria-label="Right">→</button>
+      </div>
+      <button type="button" class="fire" data-control="fire">Fire</button>
+    </div>
+    <footer>Original game by Inkbox</footer>
+  </main>
+</body>
+</html>
