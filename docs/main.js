@@ -1,8 +1,8 @@
 import { FlightParticles, skins } from "./visuals.js?v=flight-deck-1";
-import { FlightSession, practiceSections } from "./session.js?v=flight-deck-1";
+import { FlightSession, practiceSections } from "./session.js?v=coop-2";
 import { FlightMusic } from "./music.js?v=flight-deck-1";
 import { FlightSound } from "./sound.js";
-import { GameDisplay } from "./render.js?v=flight-deck-1";
+import { GameDisplay } from "./render.js?v=coop-2";
 
 const gamePage = document.querySelector("main");
 const canvas = document.querySelector("#screen");
@@ -22,6 +22,7 @@ const returnTitle = document.querySelector("#return-title");
 const score = document.querySelector("#score");
 const scoreBox = document.querySelector("#score-box");
 const best = document.querySelector("#best");
+const pilotStatus = document.querySelector("#pilot-status");
 const objective = document.querySelector("#objective");
 const flightMode = document.querySelector("#flight-mode");
 const restart = document.querySelector("#restart");
@@ -33,7 +34,7 @@ const keyMap = {
 };
 const coop = document.querySelector("#coop");
 const coopKeys = {
-  ArrowUp: "p2up", ArrowDown: "p2down", ArrowLeft: "p2left", ArrowRight: "p2right", ShiftRight: "p2fire",
+  ArrowUp: "p2up", ArrowDown: "p2down", ArrowLeft: "p2left", ArrowRight: "p2right", ShiftRight: "p2fire", Slash: "p2fire",
 };
 let coOpActive = false;
 const controlFor = code => (coOpActive && coopKeys[code]) || keyMap[code];
@@ -170,6 +171,7 @@ async function start() {
   const bossHud = document.querySelector("#boss-hud");
   const bossHealth = document.querySelector("#boss-health");
   let lastHealth;
+  let lastPilotStatus;
   let debugTime = 0;
   let debugFrames = 0;
   let lastTime;
@@ -273,12 +275,20 @@ async function start() {
         : title ? "Arcade" : `${coOpActive ? "Local co-op" : "Arcade"} · ${session.level.label}`;
       instructions.innerHTML = title
         ? "<span><kbd>←</kbd> <kbd>→</kbd> Change ship</span><span><kbd>Space</kbd> Start</span>"
-        : coOpActive ? "<span>P1 <kbd>WASD</kbd> + <kbd>Z</kbd></span><span>P2 <kbd>↑↓←→</kbd> + <kbd>Right Shift</kbd></span><span><kbd>P</kbd> Pause</span>"
+        : coOpActive ? "<span>P1 <kbd>WASD</kbd> + <kbd>Z</kbd></span><span>P2 <kbd>↑↓←→</kbd> + <kbd>Right Shift</kbd> / <kbd>/</kbd></span><span><kbd>P</kbd> Pause</span>"
         : "<span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> Fly</span><span><kbd>Space</kbd> / <kbd>Z</kbd> Fire</span><span><kbd>P</kbd> Pause</span><span><kbd>R</kbd> Retry</span>";
       if (!title) settings.hidden = true;
       practice.setAttribute("aria-expanded", String(!settings.hidden));
       previousView = view;
       syncMusic();
+    }
+    const pilots = coOpActive
+      ? session.pilotAlive.map((alive, i) => `P${i + 1} ${alive ? "active" : "down"}`).join(" · ")
+      : "";
+    if (pilots !== lastPilotStatus) {
+      pilotStatus.hidden = !pilots;
+      pilotStatus.textContent = pilots;
+      lastPilotStatus = pilots;
     }
     const goal = session.objective;
     if (goal !== lastObjective) {
@@ -412,6 +422,7 @@ async function start() {
       }
       display.game = session.game;
       display.wingman = session.wingman;
+      display.leadPilot = session.leadPilot;
       syncView();
       if (debug.checked) {
         debugFrames += Number(needsDraw);

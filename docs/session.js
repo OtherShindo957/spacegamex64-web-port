@@ -1,4 +1,4 @@
-import { Wingman } from "./wingman.js?v=flight-deck-1";
+import { Wingman } from "./wingman.js?v=coop-2";
 import { SpaceGame } from "./engine.js?v=campaign-1";
 import { levels } from "./levels.js?v=campaign-1";
 
@@ -74,6 +74,8 @@ export class FlightSession {
     this.game.memory.setUint8(this.game.symbols.TITLEON, 0);
     this.mode = mode;
     this.wingman = mode === "coop" ? new Wingman() : null;
+    this.leadPilot = 1;
+    this.pilotAlive = [true, mode === "coop"];
     this.section = section;
     this.slow = slow;
     this.unlimited = unlimited;
@@ -176,6 +178,47 @@ export class FlightSession {
     this.notify(event, x ?? memory.getUint8(address + 4) + 16, y ?? memory.getUint8(address + 6) + 16);
   }
 
+  stepCoop(keys) {
+    const { memory, symbols } = this.game;
+    const stage = memory.getUint8(symbols.STAGE);
+    const previousFuel = memory.getUint8(symbols.SHIPFUEL);
+    const activeKeys = this.leadPilot === 2
+      ? { left: keys.p2left, right: keys.p2right, up: keys.p2up, down: keys.p2down, fire: keys.p2fire }
+      : keys;
+    this.game.step(activeKeys);
+    if (this.phase !== "flight" || this.game.title) return;
+
+    if (this.wingman) {
+      const fuelGain = memory.getUint8(symbols.SHIPFUEL) - previousFuel;
+      if (fuelGain > 0) this.wingman.fuel = Math.min(255, this.wingman.fuel + fuelGain);
+      this.wingman.step(this.game, keys);
+      if (!this.wingman.fuel || this.wingman.collided(this.game)) {
+        this.notify("crash", this.wingman.screenX + 16, this.wingman.screenY + 16);
+        this.pilotAlive[1] = false;
+        this.wingman = null;
+      }
+    }
+
+    if (memory.getUint8(symbols.NOFUEL)) {
+      memory.setBigUint64(symbols.HIT, 1n, true);
+    }
+    if (!memory.getUint8(symbols.HIT) || !this.pilotAlive[this.leadPilot - 1]) return;
+
+    this.pilotAlive[this.leadPilot - 1] = false;
+    this.handleEvent("crash");
+    if (!this.wingman) return;
+
+    // The original engine owns one primary ship slot. Put the surviving pilot in
+    // that slot without resetting the map, enemies, score, or their controls.
+    this.wingman.takeLead(this.game);
+    this.wingman = null;
+    this.leadPilot = 2;
+    for (const name of ["HIT", "NOFUEL", "EXPLODETIMER", "EXPLODEDELAYTIMER", "EXPLODEFRAMERULEC", "RESET"]) {
+      memory.setBigUint64(symbols[name], 0n, true);
+    }
+    if (memory.getUint8(symbols.STAGE) > 2) memory.setBigUint64(symbols.STAGE, BigInt(stage), true);
+  }
+
   step(keys) {
     if (this.mode === "title") {
       // The browser title is interactive as soon as its assets are ready.
@@ -193,12 +236,12 @@ export class FlightSession {
     const hit = memory.getUint8(symbols.HIT);
     const winning = memory.getUint8(symbols.WINTIMER) > 0;
     if (this.unlimited && this.mode === "practice") memory.setUint8(symbols.SHIPFUEL, 255);
-    this.game.step(keys);
-    if (this.phase === "flight" && !this.game.title) this.wingman?.step(this.game, keys);
+    if (this.mode === "coop") this.stepCoop(keys);
+    else this.game.step(keys);
 
     const nextColumn = memory.getUint8(symbols.COLUMNTICK);
     if (nextColumn > column) this.addScore((nextColumn - column) * 10);
-    if (!hit && memory.getUint8(symbols.HIT)) this.handleEvent("crash");
+    if (this.mode !== "coop" && !hit && memory.getUint8(symbols.HIT)) this.handleEvent("crash");
     if (!winning && memory.getUint8(symbols.WINTIMER)) {
       this.addScore(1000);
       this.handleEvent("clear");

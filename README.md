@@ -20,7 +20,7 @@ python3 -m http.server 8000 --directory docs
 - **Audio** · Each campaign level plays one of the three supplied RandomMusic tracks. The Music and Sound buttons control the soundtrack and effects separately.
 
 - **Level select** · Pick any campaign mission or an original checkpoint in Practice. Both boss battles display their remaining hull.
-- **Local co-op** · Select its own mode on the title screen. Player 1 flies with WASD and fires with Z or Space. Player 2 steers with the arrows and fires with Right Shift. The escort shares the lead ship's run and fuel, and co-op has its own local best score.
+- **Local co-op** · Select its own mode on the title screen. Player 1 flies with WASD and fires with Z or Space. Player 2 steers with the arrows and fires with Right Shift or /. Each pilot has their own fuel and can take hits. The surviving pilot continues the run with their existing controls. Co-op has its own local best score.
 - **Settings** · Choose a ship skin, switch touch steering between D-pad and joystick, and toggle particles or the debug overlay. F3 also toggles the overlay.
 - **Compressed downloads** · The game program and graphics ship as gzip-compressed binary files. Browsers that support Opus load the smaller soundtrack, with MP3 as a fallback.
 

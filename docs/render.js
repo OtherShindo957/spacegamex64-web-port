@@ -67,7 +67,7 @@ export class GameDisplay {
       if (!memory.getUint8(address)) continue;
       this.drawSprite(atlas, memory.getUint16(address + 2, true),
         memory.getUint8(address + 4), memory.getUint8(address + 6),
-        i === 0 ? skins[this.skin]?.tint : null);
+        i === 0 ? (this.leadPilot === 2 ? skins.jade.tint : skins[this.skin]?.tint) : null);
     }
   }
 
@@ -104,7 +104,7 @@ export class GameDisplay {
       memory.getUint8(symbols.TM0YOFFSET));
     this.drawSprites();
     if (this.wingman) {
-      this.drawSprite(symbols.SPRITETILES2, this.wingman.frame, this.wingman.x | 0,
+      this.drawSprite(symbols.SPRITETILES2, this.wingman.frame, this.wingman.screenX,
         this.wingman.screenY, skins.jade.tint);
     }
     this.drawTilemap(symbols.TILEMAP1, true, 0, 0);
@@ -113,6 +113,14 @@ export class GameDisplay {
     }
     context.putImageData(this.frame, 0, 0);
     this.particles?.draw(context);
+    if (this.wingman || this.leadPilot === 2) {
+      context.fillStyle = "#c5ffe1";
+      context.font = "8px monospace";
+      const sprite = symbols.SPRITES;
+      const x = this.wingman?.screenX ?? memory.getUint8(sprite + 4);
+      const y = this.wingman?.screenY ?? memory.getUint8(sprite + 6);
+      context.fillText("P2", x + 9, y + 3);
+    }
   }
 }
 
